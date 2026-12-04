@@ -71,3 +71,38 @@ def get_current_user(
         )
 
     return user
+
+# Supported application roles
+VALID_ROLES = {
+    "employee",
+    "team_lead",
+    "admin"
+}
+
+
+# Check whether the logged-in user has permission
+def require_roles(*allowed_roles: str):
+
+    invalid_roles = set(allowed_roles) - VALID_ROLES
+
+    if invalid_roles:
+        raise ValueError(
+            f"Invalid roles configured: {invalid_roles}"
+        )
+
+    def role_checker(
+        current_user: User = Depends(get_current_user)
+    ) -> User:
+
+        if current_user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "FORBIDDEN_ROLE",
+                    "message": "You do not have permission to access this resource."
+                }
+            )
+
+        return current_user
+
+    return role_checker
