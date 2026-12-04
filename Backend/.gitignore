@@ -1,0 +1,13 @@
+# Environment variables and secrets
+.env
+
+# Python virtual environment
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local test files (optional)
+test_db.py
+test_security.py
