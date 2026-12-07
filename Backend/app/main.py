@@ -4,10 +4,14 @@ from app.routers import auth
 from fastapi import Depends
 from app.core.dependencies import get_current_user
 from app.models.user import User
+from app.routers import employees
+from app.routers import team_leads
+from app.routers import admin
+from app.routers import attendance
 
 app = FastAPI(
-    title="FieldForce Backend",
-    description="Backend API for the FieldForce Employee App",
+    title="METS Backend",
+    description="Backend API for the METS Employee App",
     version="1.0.0"
 )
 
@@ -15,7 +19,7 @@ app = FastAPI(
 @app.get("/")
 def home():
     return {
-        "message": "FieldForce Backend is running"
+        "message": "METS Backend is running"
     }
 
 
@@ -26,6 +30,10 @@ def health_check():
     }
 
 app.include_router(auth.router)
+app.include_router(employees.router)
+app.include_router(team_leads.router)
+app.include_router(admin.router)
+app.include_router(attendance.router)
 
 @app.get("/auth/me")
 def get_my_profile(

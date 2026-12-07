@@ -24,6 +24,14 @@ class EmployeeProfile(Base):
         index=True
     )
 
+    # Link employee to a team
+    team_id = Column(
+        Integer,
+        ForeignKey("teams.id"),
+        nullable=True
+    )
+
+
     # Link this profile to the common users table
     user_id = Column(
         Integer,
@@ -39,6 +47,13 @@ class EmployeeProfile(Base):
         nullable=False,
         index=True
     )
+
+    team_id = Column(
+    Integer,
+    ForeignKey("teams.id"),
+    nullable=True,
+    index=True,
+)
 
     mobile = Column(
         String(20),
