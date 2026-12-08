@@ -28,7 +28,8 @@ class EmployeeProfile(Base):
     team_id = Column(
         Integer,
         ForeignKey("teams.id"),
-        nullable=True
+        nullable=True,
+        index=True,
     )
 
 

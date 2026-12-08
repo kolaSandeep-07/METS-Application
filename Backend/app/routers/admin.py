@@ -28,6 +28,7 @@ from app.schemas.employee import (
     AdminEmployeeCreate,
     AdminEmployeeCreated,
     TeamEmployeeResponse,
+    AdminEmployeeUpdate
 )
 
 router = APIRouter(
@@ -383,5 +384,103 @@ def deactivate_employee(
         "message": "Employee deactivated successfully",
         "employee_id": employee.id,
         "employee_code": employee.employee_code,
+        "is_active": employee.is_active,
+    }
+from app.schemas.employee import AdminEmployeeUpdate
+
+
+@router.patch("/employees/{employee_id}")
+def update_employee(
+    employee_id: int,
+    employee_data: AdminEmployeeUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    employee = (
+        db.query(EmployeeProfile)
+        .filter(EmployeeProfile.id == employee_id)
+        .first()
+    )
+
+    if not employee:
+        raise HTTPException(
+            status_code=404,
+            detail="Employee not found",
+        )
+
+    update_data = employee_data.model_dump(
+        exclude_unset=True
+    )
+
+    if not update_data:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide at least one field to update",
+        )
+
+    # Validate team assignment
+    if "team_id" in update_data:
+        team_id = update_data["team_id"]
+
+        if team_id is not None:
+            team = (
+                db.query(Team)
+                .filter(Team.id == team_id)
+                .first()
+            )
+
+            if not team:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Team not found",
+                )
+
+    # Validate mobile number uniqueness
+    if "mobile" in update_data and update_data["mobile"]:
+        existing_mobile = (
+            db.query(EmployeeProfile)
+            .filter(
+                EmployeeProfile.mobile == update_data["mobile"],
+                EmployeeProfile.id != employee_id,
+            )
+            .first()
+        )
+
+        if existing_mobile:
+            raise HTTPException(
+                status_code=400,
+                detail="Mobile number already exists",
+            )
+
+    # Update user account fields
+    user = (
+        db.query(User)
+        .filter(User.id == employee.user_id)
+        .first()
+    )
+
+    if "full_name" in update_data:
+        user.full_name = update_data.pop("full_name")
+
+    if "email" in update_data:
+        user.email = update_data.pop("email")
+
+    # Update employee profile fields
+    for field, value in update_data.items():
+        setattr(employee, field, value)
+
+    db.commit()
+    db.refresh(employee)
+    db.refresh(user)
+
+    return {
+        "message": "Employee updated successfully",
+        "employee_id": employee.id,
+        "employee_code": employee.employee_code,
+        "full_name": user.full_name,
+        "email": user.email,
+        "team_id": employee.team_id,
+        "mobile": employee.mobile,
+        "territory": employee.territory,
         "is_active": employee.is_active,
     }

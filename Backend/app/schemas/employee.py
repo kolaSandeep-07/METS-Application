@@ -49,3 +49,16 @@ class TeamEmployeeResponse(BaseModel):
     mobile: Optional[str] = None
     territory: Optional[str] = None
     is_active: bool
+
+class AdminEmployeeUpdate(BaseModel):
+    full_name: Optional[str] = Field(
+        default=None, min_length=2, max_length=100
+    )
+    email: Optional[EmailStr] = None
+    mobile: Optional[str] = None
+    territory: Optional[str] = None
+    team_id: Optional[int] = None
+    date_of_joining: Optional[date] = None
+    shift_start: Optional[time] = None
+    shift_end: Optional[time] = None
+    is_active: Optional[bool] = None
