@@ -8,6 +8,7 @@ from app.routers import employees
 from app.routers import team_leads
 from app.routers import admin
 from app.routers import attendance
+from app.routers import team_lead_attendance
 
 app = FastAPI(
     title="METS Backend",
@@ -34,6 +35,7 @@ app.include_router(employees.router)
 app.include_router(team_leads.router)
 app.include_router(admin.router)
 app.include_router(attendance.router)
+app.include_router(team_lead_attendance.router)
 
 @app.get("/auth/me")
 def get_my_profile(

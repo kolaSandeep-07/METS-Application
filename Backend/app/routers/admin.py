@@ -12,9 +12,22 @@ from sqlalchemy.exc import IntegrityError
 from app.models.employee import EmployeeProfile
 from app.core.security import hash_password
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from sqlalchemy import func
+from app.models.attendance import Attendance
+
+from datetime import date
+from typing import Optional
+
+from fastapi import Query
+from app.models.attendance import Attendance
+from app.schemas.attendance import AdminAttendanceResponse
+
 from app.schemas.employee import (
     AdminEmployeeCreate,
     AdminEmployeeCreated,
+    TeamEmployeeResponse,
 )
 
 router = APIRouter(
@@ -186,3 +199,153 @@ def create_employee(
         employee_code=new_profile.employee_code,
         team_id=new_profile.team_id,
     )
+@router.get(
+    "/teams",
+    response_model=list[TeamResponse]
+)
+def get_all_teams(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    teams = (
+        db.query(Team)
+        .order_by(Team.id.desc())
+        .all()
+    )
+
+    return teams
+
+@router.get(
+    "/employees",
+    response_model=list[TeamEmployeeResponse]
+)
+def get_all_employees(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    employees = (
+        db.query(
+            EmployeeProfile.id,
+            EmployeeProfile.user_id,
+            EmployeeProfile.employee_code,
+            User.full_name,
+            User.email,
+            EmployeeProfile.mobile,
+            EmployeeProfile.territory,
+            EmployeeProfile.is_active,
+        )
+        .join(
+            User,
+            User.id == EmployeeProfile.user_id
+        )
+        .order_by(EmployeeProfile.id.desc())
+        .all()
+    )
+
+    return employees
+
+@router.get(
+    "/attendance",
+    response_model=list[AdminAttendanceResponse]
+)
+def get_all_attendance(
+    attendance_date: Optional[date] = Query(
+        default=None,
+        description="Filter by attendance date (YYYY-MM-DD)",
+    ),
+    team_id: Optional[int] = Query(
+        default=None,
+        description="Filter by team ID",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    query = (
+        db.query(
+            Attendance.id.label("attendance_id"),
+            EmployeeProfile.id.label("employee_id"),
+            EmployeeProfile.employee_code,
+            User.full_name.label("employee_name"),
+            User.email.label("employee_email"),
+            Team.id.label("team_id"),
+            Team.team_name,
+            Attendance.attendance_date,
+            Attendance.check_in,
+            Attendance.check_out,
+            Attendance.check_in_latitude,
+            Attendance.check_in_longitude,
+            Attendance.check_out_latitude,
+            Attendance.check_out_longitude,
+            Attendance.is_approved,
+            Attendance.approval_status,
+            Attendance.review_reason,
+            Attendance.reviewed_by,
+            Attendance.reviewed_at,
+        )
+        .join(
+            EmployeeProfile,
+            Attendance.employee_id == EmployeeProfile.id,
+        )
+        .join(
+            User,
+            EmployeeProfile.user_id == User.id,
+        )
+        .join(
+            Team,
+            EmployeeProfile.team_id == Team.id,
+        )
+    )
+
+    if attendance_date:
+        query = query.filter(
+            Attendance.attendance_date == attendance_date
+        )
+
+    if team_id:
+        query = query.filter(
+            Team.id == team_id
+        )
+
+    return (
+        query
+        .order_by(Attendance.attendance_date.desc())
+        .all()
+    )
+@router.get("/dashboard-summary")
+def get_admin_dashboard_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    today = datetime.now(
+        ZoneInfo("Asia/Kolkata")
+    ).date()
+
+    total_employees = (
+        db.query(func.count(EmployeeProfile.id))
+        .scalar()
+    )
+
+    total_teams = (
+        db.query(func.count(Team.id))
+        .scalar()
+    )
+
+    employees_checked_in_today = (
+        db.query(func.count(func.distinct(Attendance.employee_id)))
+        .filter(Attendance.attendance_date == today)
+        .scalar()
+    )
+
+    pending_approvals = (
+        db.query(func.count(Attendance.id))
+        .filter(Attendance.approval_status == "pending")
+        .scalar()
+    )
+
+    return {
+        "total_employees": total_employees,
+        "total_teams": total_teams,
+        "employees_checked_in_today": employees_checked_in_today,
+        "pending_attendance_approvals": pending_approvals,
+        "dashboard_date": today,
+    }

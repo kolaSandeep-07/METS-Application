@@ -9,7 +9,8 @@ from sqlalchemy import (
     ForeignKey,
     Boolean,
     UniqueConstraint,
-    func
+    Text,
+    func,
 )
 
 from app.database import Base
@@ -90,6 +91,28 @@ class Attendance(Base):
         Boolean,
         default=False,
         nullable=False
+    )
+
+    approval_status = Column(
+        String(20),
+        default="pending",
+        nullable=False
+    )
+
+    review_reason = Column(
+        Text,
+        nullable=True
+    )
+
+    reviewed_by = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=True
+    )
+
+    reviewed_at = Column(
+        DateTime(timezone=True),
+        nullable=True
     )
 
     created_at = Column(
