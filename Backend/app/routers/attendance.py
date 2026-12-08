@@ -4,6 +4,9 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from zoneinfo import ZoneInfo
+from sqlalchemy.exc import IntegrityError
+
 from app.core.dependencies import get_db, require_roles
 from app.models.user import User
 from app.models.employee import EmployeeProfile
@@ -22,7 +25,10 @@ router = APIRouter(
 def get_employee_profile(db: Session, user_id: int):
     employee = (
         db.query(EmployeeProfile)
-        .filter(EmployeeProfile.user_id == user_id)
+        .filter(
+    EmployeeProfile.user_id == user_id,
+    EmployeeProfile.is_active == True
+)
         .first()
     )
 
@@ -44,7 +50,10 @@ def check_in(
     employee = get_employee_profile(db, current_user.id)
 
     now = datetime.now(timezone.utc)
-    today = now.date()
+
+    today = datetime.now(
+    ZoneInfo("Asia/Kolkata")
+).date()
 
     attendance = (
         db.query(Attendance)
@@ -71,9 +80,20 @@ def check_in(
         is_approved=False
     )
 
+  
     db.add(attendance)
-    db.commit()
-    db.refresh(attendance)
+
+    try:
+        db.commit()
+        db.refresh(attendance)
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Attendance already exists for today"
+        )
+
 
     return attendance
 
@@ -86,7 +106,9 @@ def check_out(
 ):
     employee = get_employee_profile(db, current_user.id)
 
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(
+    ZoneInfo("Asia/Kolkata")
+).date()
 
     attendance = (
         db.query(Attendance)
@@ -118,3 +140,28 @@ def check_out(
     db.refresh(attendance)
 
     return attendance
+
+
+@router.get(
+    "/my-history",
+    response_model=list[AttendanceResponse],
+)
+def my_attendance_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("employee")),
+):
+    employee = get_employee_profile(db, current_user.id)
+
+    records = (
+        db.query(Attendance)
+        .filter(
+            Attendance.employee_id == employee.id
+        )
+        .order_by(
+            Attendance.attendance_date.desc()
+        )
+        .limit(100)
+        .all()
+    )
+
+    return records
