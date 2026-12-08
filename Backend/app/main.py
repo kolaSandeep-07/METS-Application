@@ -11,6 +11,9 @@ from app.routers import attendance
 from app.routers import team_lead_attendance
 
 app = FastAPI(
+    swagger_ui_parameters={
+        "persistAuthorization": True
+    },
     title="METS Backend",
     description="Backend API for the METS Employee App",
     version="1.0.0"
