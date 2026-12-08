@@ -349,3 +349,39 @@ def get_admin_dashboard_summary(
         "pending_attendance_approvals": pending_approvals,
         "dashboard_date": today,
     }
+
+@router.patch("/employees/{employee_id}/deactivate")
+def deactivate_employee(
+    employee_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    employee = (
+        db.query(EmployeeProfile)
+        .filter(EmployeeProfile.id == employee_id)
+        .first()
+    )
+
+    if not employee:
+        raise HTTPException(
+            status_code=404,
+            detail="Employee not found",
+        )
+
+    if not employee.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="Employee is already inactive",
+        )
+
+    employee.is_active = False
+
+    db.commit()
+    db.refresh(employee)
+
+    return {
+        "message": "Employee deactivated successfully",
+        "employee_id": employee.id,
+        "employee_code": employee.employee_code,
+        "is_active": employee.is_active,
+    }
