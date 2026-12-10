@@ -6,7 +6,7 @@ from app.core.dependencies import get_db, require_roles
 from app.models.user import User
 from app.models.employee import EmployeeProfile
 from app.schemas.employee import EmployeeProfileResponse
-
+from sqlalchemy import Column, Integer, ForeignKey
 
 router = APIRouter(
     prefix="/employees",
