@@ -1,11 +1,12 @@
+﻿
 import 'package:material_ui/material_ui.dart';
 
-import '../services/mock_data.dart';
+import '../services/auth_service.dart';
+import '../team_lead/models.dart';
+import '../team_lead/team_lead_shell.dart';
 import '../theme/app_theme.dart';
-import '../utils/coming_soon.dart';
-import 'face_check_screen.dart';
+import 'main_shell.dart';
 
-/// Sign in, step 1 of 2 (PDF page 1). Step 2 is the face check.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -15,191 +16,208 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _idCtrl = TextEditingController(text: MockData.employee.employeeId);
+  final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+
+  bool _loading = false;
+  bool _showPassword = false;
+  String? _error;
 
   @override
   void dispose() {
-    _idCtrl.dispose();
+    _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
 
-  void _continue() {
+  Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // TODO: send the ID and password to the backend, and continue only if
-    // it says they are correct. The prototype accepts ANY password.
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const FaceCheckScreen()));
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final user = await AuthService.login(
+        email: _emailCtrl.text,
+        password: _passwordCtrl.text,
+      );
+
+      if (!mounted) return;
+
+      final role = (user['role'] ?? '')
+          .toString()
+          .toLowerCase()
+          .trim();
+
+      if (role == 'employee') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => const MainShell(),
+          ),
+        );
+      } else if (role == 'team_lead' ||
+          role == 'teamlead' ||
+          role == 'team lead') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => TeamLeadShell(
+              data: FieldForceData(),
+              onLogout: _logout,
+            ),
+          ),
+        );
+      } else {
+        await AuthService.logout();
+
+        if (!mounted) return;
+
+        setState(() {
+          _error = role == 'admin'
+              ? 'Admin accounts must use the Admin Dashboard.'
+              : 'Unsupported account role: $role';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
   }
 
-  String? _required(String? value) =>
-      (value == null || value.trim().isEmpty) ? 'Required' : null;
+  Future<void> _logout() async {
+    await AuthService.logout();
+
+    if (!mounted) return;
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => const LoginScreen(),
+      ),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.primary,
-      // Slivers are scrollable pieces. SliverFillRemaining stretches the dark
-      // panel to the bottom, but the page still scrolls on small phones.
-      body: CustomScrollView(
-        slivers: [
-          const SliverToBoxAdapter(child: _Header()),
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: const BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Steps(),
-                    const SizedBox(height: 16),
-                    const Text('Employee ID or mobile'),
-                    const SizedBox(height: 6),
-                    TextFormField(controller: _idCtrl, validator: _required),
-                    const SizedBox(height: 14),
-                    const Text('Password'),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: _passwordCtrl,
-                      obscureText: true, // shows dots instead of letters
-                      validator: _required,
-                      onFieldSubmitted: (_) => _continue(), // Enter key
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 54,
+                    color: AppColors.primaryLight,
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'FieldForce',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.bold,
                     ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () =>
-                            showComingSoon(context, 'Password reset'),
-                        child: const Text('Forgot password?'),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Sign in with your registered account',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 36),
+
+                  const Text('Email'),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter your registered email',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Enter your email';
+                      }
+                      if (!value.contains('@')) {
+                        return 'Enter a valid email';
+                      }
+                      return null;
+                    },
+                  ),
+
+                  const SizedBox(height: 18),
+                  const Text('Password'),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _passwordCtrl,
+                    obscureText: !_showPassword,
+                    decoration: InputDecoration(
+                      hintText: 'Enter your password',
+                      suffixIcon: IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _showPassword = !_showPassword;
+                          });
+                        },
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
                       ),
                     ),
-                    FilledButton(
-                      onPressed: _continue,
-                      child: const Text('Continue to face check'),
-                    ),
-                    const SizedBox(height: 14),
-                    const _Notice(),
-                    const Spacer(), // pushes the version text to the bottom
-                    const SizedBox(height: 16),
-                    const Text(
-                      'v1.0 · Market Executive / BDE',
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Enter your password';
+                      }
+                      return null;
+                    },
+                    onFieldSubmitted: (_) => _login(),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  if (_error != null) ...[
+                    Text(
+                      _error!,
+                      style: const TextStyle(color: Colors.red),
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
                     ),
+                    const SizedBox(height: 12),
                   ],
-                ),
+
+                  FilledButton(
+                    onPressed: _loading ? null : _login,
+                    child: _loading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text('Sign in'),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 48, 24, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.location_on_outlined,
-                color: AppColors.primaryLight,
-                size: 28,
-              ),
-            ),
-            const Text(
-              'FieldForce',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-            ),
-            const Text(
-              'Sign in to log attendance, field visits and track your targets.',
-            ),
-          ],
         ),
-      ),
-    );
-  }
-}
-
-/// (1) Password ------ (2) Face check
-class _Steps extends StatelessWidget {
-  const _Steps();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget number(String n, Color color) => CircleAvatar(
-      radius: 12,
-      backgroundColor: color,
-      child: Text(n, style: const TextStyle(color: Colors.white, fontSize: 12)),
-    );
-
-    return Row(
-      spacing: 8,
-      children: [
-        number('1', AppColors.primary),
-        const Text('Password', style: TextStyle(fontWeight: FontWeight.w600)),
-        const Expanded(child: Divider(color: AppColors.cardBorder)),
-        number('2', AppColors.cardBorder),
-        const Text(
-          'Face check',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-      ],
-    );
-  }
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          Icon(Icons.error_outline, size: 18, color: AppColors.textSecondary),
-          Expanded(
-            child: Text(
-              'Only the registered employee can sign in: a live face check '
-              'matches you to the photo enrolled by HR. Location is shared '
-              'only while you are checked in.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            ),
-          ),
-        ],
       ),
     );
   }
