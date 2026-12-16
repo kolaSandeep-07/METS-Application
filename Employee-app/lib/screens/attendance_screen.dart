@@ -1,14 +1,13 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/attendance.dart';
-import '../services/attendance_store.dart';
-import '../services/mock_data.dart';
+import '../services/employee_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/pills.dart';
 import '../widgets/status_chip.dart';
 
-/// Attendance tab (PDF page 9): month picker, four totals, daily log.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
 
@@ -17,48 +16,131 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
-  // Starts on November because that is the month shown in the design.
-  bool _showCurrentMonth = false;
+  late Future<List<AttendanceDay>> _historyFuture;
+  DateTime? _selectedMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  void _loadHistory() {
+    _historyFuture = EmployeeService.getAttendanceHistory().then(
+      (records) => records
+          .map(
+            (record) => AttendanceDay.fromJson(
+              Map<String, dynamic>.from(record),
+            ),
+          )
+          .toList()
+        ..sort((a, b) => b.date.compareTo(a.date)),
+    );
+  }
+
+  Future<void> _refresh() async {
+    setState(_loadHistory);
+    await _historyFuture;
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild when the employee checks in or out.
-    return ValueListenableBuilder<AttendanceDay?>(
-      valueListenable: AttendanceStore.instance.today,
-      builder: (context, _, _) {
-        final current = AttendanceStore.instance.currentMonth;
-        final november = MockData.november;
-        final shown = _showCurrentMonth ? current : november;
-
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text(
-              'Attendance',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-            ),
-            actions: [
-              // Tapping the pill opens a small menu of months
-              PopupMenuButton<bool>(
-                tooltip: 'Choose month',
-                color: AppColors.card,
-                onSelected: (v) => setState(() => _showCurrentMonth = v),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: true,
-                    child: Text(formatMonth(current.month)),
-                  ),
-                  PopupMenuItem(
-                    value: false,
-                    child: Text(formatMonth(november.month)),
-                  ),
-                ],
-                child: MonthPill(formatMonth(shown.month)),
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Attendance',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh attendance',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh),
           ),
-          body: ListView(
+        ],
+      ),
+      body: FutureBuilder<List<AttendanceDay>>(
+        future: _historyFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Unable to load attendance history'),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _refresh,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final allDays = snapshot.data ?? [];
+
+          final months = allDays
+              .map((day) => DateTime(day.date.year, day.date.month))
+              .toSet()
+              .toList()
+            ..sort((a, b) => b.compareTo(a));
+
+          final current = DateTime.now();
+          final selected = _selectedMonth ??
+              (months.contains(DateTime(current.year, current.month))
+                  ? DateTime(current.year, current.month)
+                  : months.isNotEmpty
+                      ? months.first
+                      : DateTime(current.year, current.month));
+
+          final days = allDays.where(
+            (day) =>
+                day.date.year == selected.year &&
+                day.date.month == selected.month,
+          ).toList();
+
+          final totals = <AttendanceStatus, int>{
+            for (final status in AttendanceStatus.values)
+              status: days.where((day) => day.status == status).length,
+          };
+
+          return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (months.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: PopupMenuButton<DateTime>(
+                    tooltip: 'Choose month',
+                    color: AppColors.card,
+                    onSelected: (month) {
+                      setState(() => _selectedMonth = month);
+                    },
+                    itemBuilder: (_) => months
+                        .map(
+                          (month) => PopupMenuItem(
+                            value: month,
+                            child: Text(formatMonth(month)),
+                          ),
+                        )
+                        .toList(),
+                    child: MonthPill(formatMonth(selected)),
+                  ),
+                ),
+              const SizedBox(height: 12),
               Row(
                 spacing: 8,
                 children: [
@@ -66,7 +148,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                     Expanded(
                       child: _TotalCard(
                         status: status,
-                        count: shown.totals[status] ?? 0,
+                        count: totals[status] ?? 0,
                       ),
                     ),
                 ],
@@ -81,32 +163,34 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              if (shown.days.isEmpty)
+              if (days.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Text(
-                    'No attendance recorded yet',
+                    'No attendance recorded for this month',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                 )
               else
-                // One card holding all rows, with thin lines between them
                 Card(
                   child: Column(
                     children: [
-                      for (final (i, day) in shown.days.indexed) ...[
+                      for (final (i, day) in days.indexed) ...[
                         if (i > 0)
-                          const Divider(height: 1, color: AppColors.cardBorder),
+                          const Divider(
+                            height: 1,
+                            color: AppColors.cardBorder,
+                          ),
                         _DayRow(day: day),
                       ],
                     ],
                   ),
                 ),
             ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -160,6 +244,7 @@ class _DayRow extends StatelessWidget {
     final times = checkIn == null
         ? '—'
         : '${formatTime(checkIn)} – ${checkOut == null ? 'now' : formatTime(checkOut)}';
+
     final details = [
       if (worked != null) formatDuration(worked),
       if (checkIn != null && checkOut == null) 'In progress',

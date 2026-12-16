@@ -41,16 +41,20 @@ class AttendanceDay {
   /// Key names are a guess: confirm them with the backend team.
   /// FastAPI sends dates as text like "2026-11-30T09:22:00Z".
   factory AttendanceDay.fromJson(Map<String, dynamic> json) {
-    DateTime? time(String key) => json[key] == null
-        ? null
-        : DateTime.parse(json[key] as String).toLocal();
+    DateTime? parseTime(String key) {
+      final value = json[key];
+      if (value == null) return null;
+      return DateTime.parse(value as String).toLocal();
+    }
+
+    final approved = json['is_approved'] == true;
 
     return AttendanceDay(
-      date: DateTime.parse(json['date'] as String),
-      status: AttendanceStatus.values.byName(json['status'] as String),
-      checkIn: time('check_in'),
-      checkOut: time('check_out'),
-      details: (json['details'] as String?) ?? '',
+      date: DateTime.parse(json['attendance_date'] as String),
+      status: AttendanceStatus.present,
+      checkIn: parseTime('check_in'),
+      checkOut: parseTime('check_out'),
+      details: approved ? 'Approved' : 'Pending approval',
     );
   }
 }

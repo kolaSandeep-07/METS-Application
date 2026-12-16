@@ -12,6 +12,8 @@ import 'check_in_screen.dart';
 import 'new_visit_screen.dart';
 import 'salary_screen.dart';
 import 'visit_detail_screen.dart';
+import '../services/employee_service.dart';
+import '../services/device_service.dart';
 
 /// Home tab (PDF page 2).
 ///
@@ -37,32 +39,67 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+
+    AttendanceStore.instance.refreshToday().catchError((error) {
+      debugPrint('Attendance refresh failed: $error');
+    });
+  }
   void _checkIn() {
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const CheckInScreen()));
   }
 
   /// Ask first, because checking out by accident would end the work day.
-  Future<void> _checkOut() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Check out now?'),
-        content: const Text('This ends your work day.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Yes, check out'),
-          ),
-        ],
-      ),
+Future<void> _checkOut() async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Check out now?'),
+      content: const Text('This ends your work day.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Yes, check out'),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed != true || !mounted) return;
+
+  try {
+    // Get the current GPS location.
+    final location = await DeviceService.instance.currentLocation();
+
+    // Send check-out to FastAPI.
+    await EmployeeService.checkOut(
+      latitude: location.latitude,
+      longitude: location.longitude,
     );
-    if (confirmed == true) AttendanceStore.instance.checkOut();
+
+    if (!mounted) return;
+
+    // Update the screen only after backend success.
+    AttendanceStore.instance.checkOut();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Checked out successfully')),
+    );
+  } catch (e) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Check-out failed: $e')),
+    );
   }
+}
 
   void _openSalary() {
     Navigator.of(context)
