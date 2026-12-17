@@ -6,6 +6,7 @@ import app.models.team_lead
 import app.models.team
 import app.models.attendance
 import app.models.leave
+import app.models.customer
 
 Base.metadata.create_all(bind=engine)
 
