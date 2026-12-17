@@ -43,6 +43,8 @@ app.include_router(attendance.router)
 app.include_router(team_lead_attendance.router)
 app.include_router(leave.router)
 app.include_router(customers.router)
+from app.routers import retailers         
+app.include_router(retailers.router)       
 @app.get("/auth/me")
 def get_my_profile(
     current_user: User = Depends(get_current_user)
