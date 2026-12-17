@@ -5,3 +5,4 @@ from app.models.team import Team
 from app.models.attendance import Attendance
 from app.models.customer import Customer
 from app.models.retailer import Retailer
+from app.models.visit import FieldVisit
