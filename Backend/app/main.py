@@ -10,8 +10,7 @@ from app.routers import admin
 from app.routers import attendance
 from app.routers import team_lead_attendance
 from app.routers import leave
-from app.routers import gps_tracking
-
+from app.routers import gps_tracking, customers, retailers
 app = FastAPI(
     swagger_ui_parameters={
         "persistAuthorization": True
@@ -43,7 +42,8 @@ app.include_router(attendance.router)
 app.include_router(team_lead_attendance.router)
 app.include_router(leave.router)
 app.include_router(gps_tracking.router)
-
+app.include_router(customers.router)
+app.include_router(retailers.router)
 @app.get("/auth/me")
 def get_my_profile(
     current_user: User = Depends(get_current_user)
