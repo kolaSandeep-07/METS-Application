@@ -152,7 +152,8 @@ def get_team_performance(
         .filter(
             EmployeeProfile.team_id == team.id,
             EmployeeProfile.is_active.is_(True),
-            User.is_active.is_(True)
+            User.is_active.is_(True),
+            User.role == "employee",
         )
         .order_by(EmployeeProfile.id)
         .all()
@@ -286,7 +287,14 @@ def get_admin_performance_summary(
     # All approved field visits
     total_approved_visits = (
         db.query(func.count(FieldVisit.id))
-        .filter(FieldVisit.status == "approved")
+        .join(EmployeeProfile, EmployeeProfile.user_id == FieldVisit.employee_user_id)
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            FieldVisit.status == "approved",
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .scalar()
     ) or 0
 
@@ -301,12 +309,18 @@ def get_admin_performance_summary(
             EmployeeProfile,
             EmployeeProfile.team_id == Team.id
         )
+        .outerjoin(User, User.id == EmployeeProfile.user_id)
         .outerjoin(
             FieldVisit,
             (FieldVisit.employee_user_id == EmployeeProfile.user_id)
             & (FieldVisit.status == "approved")
         )
-        .filter(Team.is_active.is_(True))
+        .filter(
+            Team.is_active.is_(True),
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .group_by(Team.id, Team.team_name)
         .order_by(Team.id)
         .all()
