@@ -643,8 +643,6 @@ class VisitOutcomePage extends StatelessWidget {
       ),
       _ => throw StateError('An outcome screen requires a recorded decision.'),
     };
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(decision.time));
     return Scaffold(
       appBar: pageBar('Visit #${visit.id}'),
       body: PageList(
@@ -666,42 +664,17 @@ class VisitOutcomePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                title('Audit history'),
-                const SizedBox(height: 12),
-                _AuditItem(
-                  action,
-                  'Priya Sharma (TL-2041) · $time',
-                  color: color,
-                  stages: [
-                    StatusPill.visit(VisitStatus.pending),
-                    const Caption('→'),
-                    StatusPill.visit(decision.status),
-                  ],
-                  note: decision.reason == null
-                      ? null
-                      : '${decision.reason}: ${decision.notes}',
-                ),
-                _AuditItem(
-                  'Submitted for approval',
-                  '${visit.employee.name} (${visit.employee.id}) · ${visit.submitted}',
-                  color: yellow,
-                  stages: [
-                    const StatusPill('Draft', muted, line),
-                    const Caption('→'),
-                    StatusPill.visit(VisitStatus.pending),
-                  ],
-                ),
-                _AuditItem(
-                  'Visit created',
-                  '${visit.employee.name} (${visit.employee.id}) · ${visit.start}',
-                  color: muted,
-                  stages: const [StatusPill('Draft', muted, line)],
-                ),
+                title('Saved review decision'),
+                const SizedBox(height: 8),
+                Text('The backend now records this visit as ${decision.status.label.toLowerCase()}.'),
+                if (decision.reason != null && decision.reason!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Caption('Reason: ${decision.reason}', color: textMain),
+                ],
+                const SizedBox(height: 6),
+                const Caption('A detailed audit timeline is not currently returned to this screen.'),
               ],
             ),
-          ),
-          const Note(
-            'Audit entries are read-only during this prototype session.',
           ),
         ],
       ),
