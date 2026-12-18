@@ -223,6 +223,8 @@ def get_all_teams(
     response_model=list[TeamEmployeeResponse]
 )
 def get_all_employees(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin")),
 ):
@@ -242,6 +244,8 @@ def get_all_employees(
             User.id == EmployeeProfile.user_id
         )
         .order_by(EmployeeProfile.id.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -260,6 +264,8 @@ def get_all_attendance(
         default=None,
         description="Filter by team ID",
     ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin")),
 ):
@@ -312,6 +318,8 @@ def get_all_attendance(
     return (
         query
         .order_by(Attendance.attendance_date.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 @router.get("/dashboard-summary")
