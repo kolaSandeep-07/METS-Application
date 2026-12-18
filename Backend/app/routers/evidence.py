@@ -96,7 +96,18 @@ def get_evidence_file(
     ).first()
     if not evidence:
         raise HTTPException(status_code=404, detail="Evidence not found")
-    path = UPLOAD_ROOT / str(visit_id) / evidence.file_name
-    if not path.is_file():
+    visit_folder = (UPLOAD_ROOT / str(visit_id)).resolve()
+    path = (visit_folder / evidence.file_name).resolve()
+    # Treat database file names as untrusted input too: never allow a stored
+    # path to escape this visit's private evidence directory.
+    if path.parent != visit_folder or not path.is_file():
         raise HTTPException(status_code=404, detail="File is missing")
-    return FileResponse(path, media_type=evidence.content_type)
+    return FileResponse(
+        path,
+        media_type=evidence.content_type,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+        },
+    )
