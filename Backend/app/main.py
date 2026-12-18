@@ -16,6 +16,10 @@ from app.routers import target
 from app.routers import performance
 from app.routers import notifications
 from app.routers import face_verification
+from app.routers import audit_logs
+from app.database import SessionLocal
+from app.core.security import decode_access_token
+from app.models.audit_log import AuditLog
 
 app = FastAPI(
     swagger_ui_parameters={
@@ -25,6 +29,61 @@ app = FastAPI(
     description="Backend API for the METS Employee App",
     version="1.0.0"
 )
+
+
+# Record write requests without storing request bodies, credentials, or personal payloads.
+@app.middleware("http")
+async def audit_write_requests(request, call_next):
+    response = await call_next(request)
+    method = request.method.upper()
+    path = request.url.path
+
+    if method not in {"POST", "PUT", "PATCH", "DELETE"} and path != "/auth/login":
+        return response
+    if path.startswith("/audit-logs"):
+        return response
+
+    action = (
+        "LOGIN" if path == "/auth/login"
+        else "CREATE" if method == "POST"
+        else "DELETE" if method == "DELETE"
+        else "UPDATE"
+    )
+    parts = [part for part in path.strip("/").split("/") if part]
+    resource_type = (parts[0] if parts else "unknown").lower()[:100]
+    resource_id = parts[-1][:100] if len(parts) > 1 and parts[-1].isdigit() else None
+
+    actor_user_id = None
+    authorization = request.headers.get("authorization", "")
+    if authorization.lower().startswith("bearer "):
+        payload = decode_access_token(authorization.split(" ", 1)[1])
+        if payload:
+            try:
+                actor_user_id = int(payload.get("sub"))
+            except (TypeError, ValueError):
+                actor_user_id = None
+
+    db = SessionLocal()
+    try:
+        db.add(AuditLog(
+            actor_user_id=actor_user_id,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            endpoint=path[:500],
+            http_method=method,
+            status_code=response.status_code,
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent", "")[:255] or None,
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
+        # Audit persistence must not turn a successful business request into a 500.
+    finally:
+        db.close()
+
+    return response
 
 
 @app.get("/")
@@ -58,6 +117,7 @@ app.include_router(target.router)
 app.include_router(performance.router)
 app.include_router(notifications.router)
 app.include_router(face_verification.router)
+app.include_router(audit_logs.router)
 
 @app.get("/auth/me")
 def get_my_profile(
