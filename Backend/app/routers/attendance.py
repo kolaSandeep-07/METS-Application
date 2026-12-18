@@ -198,7 +198,7 @@ def check_out(
 def my_attendance_history(
     month: str | None = Query(
         default=None,
-        pattern=r"^\\d{4}-(0[1-9]|1[0-2])$",
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
         description="Optional month filter in YYYY-MM format",
     ),
     skip: int = Query(0, ge=0),
