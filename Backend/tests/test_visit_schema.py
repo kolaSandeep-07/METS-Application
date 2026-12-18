@@ -46,3 +46,14 @@ def test_rejection_reason_is_trimmed_and_must_be_meaningful():
 
     with pytest.raises(ValidationError):
         RejectRequest(reason="     ")
+
+
+
+@pytest.mark.parametrize("party", [{"customer_id": 0}, {"retailer_id": -1}])
+def test_visit_rejects_non_positive_party_identifiers(party):
+    with pytest.raises(ValidationError):
+        VisitCreate(
+            **party,
+            visit_date=date(2026, 12, 18),
+            purpose="Product demonstration",
+        )
