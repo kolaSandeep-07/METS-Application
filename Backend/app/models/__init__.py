@@ -12,3 +12,4 @@ from app.models.target import Target
 from app.models.notification import Notification
 from app.models.face_enrollment import FaceEnrollment
 from app.models.audit_log import AuditLog
+from app.models.gps_tracking import TrackingSession, GPSLocation
