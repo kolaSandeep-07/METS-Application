@@ -158,6 +158,7 @@ for api_router in API_ROUTERS:
     app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/auth/me")
+@app.get("/api/v1/auth/me")
 def get_my_profile(
     current_user: User = Depends(get_current_user)
 ):
