@@ -163,7 +163,7 @@ void main() {
     expect(find.text('Test Kirana, Kukatpally'), findsOneWidget);
   });
 
-  testWidgets('Check in, see it in the attendance log, then check out', (
+  testWidgets('Attendance stays blocked until server face verification exists', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -172,59 +172,22 @@ void main() {
 
     await tester.pumpWidget(const FieldForceApp(home: MainShell()));
 
-    // The Home quick action opens the New visit form
-    await tester.tap(find.text('New visit'));
-    await tester.pumpAndSettle();
-    expect(find.text('New field visit'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close));
-    await tester.pumpAndSettle();
-
-    // Opening the check-in screen alone must not check you in
     expect(find.text('Not checked in'), findsOneWidget);
     await tester.tap(find.text('Check in now'));
     await tester.pumpAndSettle();
-    expect(find.text('Selfie evidence'), findsOneWidget);
-    await tester.pageBack();
+    expect(find.text('Attendance verification unavailable'), findsOneWidget);
+    expect(find.textContaining('live face-matching and liveness'), findsOneWidget);
+    await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
+
+    // No local attendance success is created by tapping either action.
     expect(find.text('Not checked in'), findsOneWidget);
+    expect(find.text('Check in now'), findsOneWidget);
+    expect(find.text('Check out'), findsNothing);
 
-    await tester.tap(find.text('Check in now'));
-    await tester.pumpAndSettle();
-    // Cancelling the selfie must not check you in
-    device.cancelCamera = true;
-    await tester.tap(find.text('Take selfie & check in'));
-    await tester.pumpAndSettle();
-    expect(find.text('Selfie evidence'), findsOneWidget);
-    device.cancelCamera = false;
-    await tester.tap(find.text('Take selfie & check in'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Checked in '), findsOneWidget);
-
-    // Attendance tab: November by default, then the current month
     await tester.tap(find.text('Attendance'));
     await tester.pumpAndSettle();
-    expect(find.text('9h 19m · 6 visits · GPS verified'), findsOneWidget);
-    expect(find.text('No check-in recorded'), findsOneWidget);
-    await tester.tap(find.text('November 2026'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(formatMonth(DateTime.now())).last);
-    await tester.pumpAndSettle();
-    expect(find.text('In progress · GPS verified'), findsOneWidget);
-
-    // Check out: cancelling changes nothing, confirming ends the day
-    await tester.tap(find.text('Home'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Check out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(find.text('Check out'), findsOneWidget);
-    await tester.tap(find.text('Check out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Yes, check out'));
-    await tester.pumpAndSettle();
-    expect(find.text('Checked out'), findsOneWidget);
-    expect(find.text('Check out'), findsNothing);
+    expect(find.text('No attendance recorded yet'), findsOneWidget);
   });
 
   testWidgets('Login, face check, then Targets, Salary, Profile and log out', (
@@ -247,25 +210,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(next);
     await tester.pumpAndSettle();
-    expect(find.text('Start face scan'), findsOneWidget);
+    expect(find.text('Capture demo selfie'), findsOneWidget);
 
-    // Closing the camera goes back to the start
+    // Cancelling the camera returns to the ready state.
     device.cancelCamera = true;
-    await tester.tap(find.text('Start face scan'));
+    await tester.tap(find.text('Capture demo selfie'));
     await tester.pumpAndSettle();
-    expect(find.text('Start face scan'), findsOneWidget);
+    expect(find.text('Capture demo selfie'), findsOneWidget);
     device.cancelCamera = false;
 
-    // A failed match must not offer a way into the app
-    await tester.tap(find.text('Start face scan'));
+    // A successful camera capture is still not represented as a face match.
+    await tester.tap(find.text('Capture demo selfie'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('No match'));
-    await tester.pumpAndSettle();
-    expect(find.text('Face not matched'), findsOneWidget);
-    expect(find.text('Continue'), findsNothing);
-    await tester.tap(find.text('Match'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
+    expect(find.text('Demo capture received'), findsOneWidget);
+    expect(find.text('Face match (not performed)'), findsOneWidget);
+    expect(find.text('Liveness (not performed)'), findsOneWidget);
+    expect(find.text('Continue demo'), findsOneWidget);
+    await tester.tap(find.text('Continue demo'));
     await tester.pumpAndSettle();
     expect(find.text('Ravi Kumar'), findsOneWidget);
 
