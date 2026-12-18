@@ -5,8 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 class VisitCreate(BaseModel):
-    customer_id: Optional[int] = None
-    retailer_id: Optional[int] = None
+    customer_id: Optional[int] = Field(default=None, gt=0)
+    retailer_id: Optional[int] = Field(default=None, gt=0)
     visit_date: date
     purpose: str = Field(min_length=3, max_length=255)
     notes: Optional[str] = Field(default=None, max_length=2000)
