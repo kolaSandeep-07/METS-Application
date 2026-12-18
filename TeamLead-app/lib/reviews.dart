@@ -204,7 +204,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              title('Photos', size: 14),
+              title('Evidence records', size: 14),
               const SizedBox(height: 9),
               Row(
                 children: [
@@ -334,26 +334,6 @@ class _EvidenceTile extends StatelessWidget {
   Widget build(BuildContext context) => Panel(
     color: evidence.color,
     padding: const EdgeInsets.all(8),
-    onTap: () => showDialog<void>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(evidence.label),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(evidence.icon, size: 70, color: lightBlue),
-            const SizedBox(height: 12),
-            Caption('Sample evidence · ${evidence.time}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -364,7 +344,7 @@ class _EvidenceTile extends StatelessWidget {
           maxLines: 2,
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
         ),
-        Caption(evidence.time),
+        const Caption('File preview is not provided by the current API'),
       ],
     ),
   );
