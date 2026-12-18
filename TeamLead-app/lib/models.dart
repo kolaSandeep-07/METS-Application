@@ -44,7 +44,7 @@ class Employee {
   final int? userId, profileId;
   String get initials => name.split(' ').map((part) => part.isEmpty ? '' : part[0]).join();
   String get firstName => name.split(' ').first;
-  double get salesProgress => double.tryParse(sales) == null ? 0 : (double.parse(sales) / 5).clamp(0, 1);
+  double get salesProgress => double.tryParse(sales) == null ? 0 : (double.parse(sales) / 5).clamp(0.0, 1.0).toDouble();
   String get summary => switch (attendance) {
     Attendance.present || Attendance.late => 'In ${checkIn ?? '—'} · $visits visits recorded',
     Attendance.leave => 'Leave status is not supplied by the attendance API',
