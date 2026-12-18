@@ -454,15 +454,22 @@ class _DecisionFormState extends State<_DecisionForm> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    final saved = widget.data.decide(
+    final saved = await widget.data.decide(
       widget.visit,
       widget.status,
       reason: _reason,
       notes: _notes.text,
     );
-    if (saved) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    if (saved) {
+      Navigator.of(context).pop(true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.data.loadError ?? 'The review could not be saved.')),
+      );
+    }
   }
 
   @override
