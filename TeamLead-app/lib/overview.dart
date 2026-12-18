@@ -571,30 +571,6 @@ class EmployeePage extends StatelessWidget {
   }
 }
 
-class _HistoryRow extends StatelessWidget {
-  const _HistoryRow(this.date, this.time, this.status);
-  final String date, time;
-  final Attendance status;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Caption(date, color: textMain, bold: true),
-              Caption(time),
-            ],
-          ),
-        ),
-        StatusPill.attendance(status),
-      ],
-    ),
-  );
-}
-
 class ProfilePage extends StatelessWidget {
   const ProfilePage({
     super.key,
