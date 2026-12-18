@@ -464,7 +464,10 @@ def update_employee(
         if team_id is not None:
             team = (
                 db.query(Team)
-                .filter(Team.id == team_id)
+                .filter(
+                    Team.id == team_id,
+                    Team.is_active.is_(True),
+                )
                 .first()
             )
 
