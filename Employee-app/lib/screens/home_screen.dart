@@ -31,6 +31,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _profileStore.loadProfile();
+    VisitStore.instance.loadVisits();
+    AttendanceStore.instance.loadHistory();
   }
 
   void _showAttendanceUnavailable(String action) {
