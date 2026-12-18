@@ -40,9 +40,13 @@ def month_bounds(month: str):
 
 
 def get_employee(db: Session, user_id: int):
-    return db.query(EmployeeProfile).filter(
+    return db.query(EmployeeProfile).join(
+        User, User.id == EmployeeProfile.user_id
+    ).filter(
         EmployeeProfile.user_id == user_id,
         EmployeeProfile.is_active.is_(True),
+        User.is_active.is_(True),
+        User.role == "employee",
     ).first()
 
 
@@ -136,8 +140,13 @@ def calculate_progress(db: Session, target: Target):
     )
 
     if target.assignment_type == "employee":
-        employee = db.query(EmployeeProfile).filter(
-            EmployeeProfile.id == target.employee_id
+        employee = db.query(EmployeeProfile).join(
+            User, User.id == EmployeeProfile.user_id
+        ).filter(
+            EmployeeProfile.id == target.employee_id,
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         ).first()
 
         if not employee:
