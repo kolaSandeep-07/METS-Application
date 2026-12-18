@@ -2,7 +2,7 @@ from app.main import app
 
 
 def test_prd_api_groups_are_available_under_v1_and_legacy_paths():
-    paths = {route.path for route in app.routes}
+    paths = set(app.openapi()["paths"])
 
     expected_paths = (
         "/auth/login",
