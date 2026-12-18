@@ -20,7 +20,7 @@ router = APIRouter(prefix="/visits", tags=["Field Visits"])
 employee_only = require_roles("employee")
 any_role = require_roles("employee", "team_lead", "admin")
 
-EDITABLE = ("draft", "rejected")
+EDITABLE = ("draft", "rejected", "correction")
 
 
 def visible_visits(db: Session, user: User):
@@ -69,7 +69,7 @@ def create_visit(
 
 @router.get("", response_model=VisitList)
 def list_visits(
-    status: Optional[Literal["draft", "submitted", "approved", "rejected"]] = None,
+    status: Optional[Literal["draft", "submitted", "approved", "rejected", "correction"]] = None,
     from_date: Optional[date] = None,
     to_date: Optional[date] = None,
     customer_id: Optional[int] = None,
