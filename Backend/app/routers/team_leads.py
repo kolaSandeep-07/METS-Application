@@ -60,8 +60,9 @@ def get_my_team_employees(
         .filter(
             Team.team_lead_user_id == current_user.id,
             Team.is_active == True,
-            EmployeeProfile.is_active == True,
-            User.is_active == True
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
         .order_by(EmployeeProfile.id.desc())
         .offset(skip)
@@ -126,6 +127,7 @@ def get_team_attendance(
             Team.is_active == True,
             EmployeeProfile.is_active.is_(True),
             User.is_active.is_(True),
+            User.role == "employee",
         )
     )
 
