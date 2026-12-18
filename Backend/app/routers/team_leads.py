@@ -31,6 +31,8 @@ router = APIRouter(
     response_model=list[TeamEmployeeResponse]
 )
 def get_my_team_employees(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_roles("team_lead")
@@ -61,6 +63,9 @@ def get_my_team_employees(
             EmployeeProfile.is_active == True,
             User.is_active == True
         )
+        .order_by(EmployeeProfile.id.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -77,6 +82,8 @@ def get_team_attendance(
         default=None,
         description="Filter attendance by date (YYYY-MM-DD)",
     ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_roles("team_lead")
@@ -129,6 +136,8 @@ def get_team_attendance(
     records = (
         query
         .order_by(Attendance.attendance_date.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -223,6 +232,8 @@ def get_employee_attendance_history(
         default=None,
         description="End date (YYYY-MM-DD)",
     ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("team_lead")),
 ):
@@ -285,6 +296,8 @@ def get_employee_attendance_history(
     return (
         query
         .order_by(Attendance.attendance_date.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
