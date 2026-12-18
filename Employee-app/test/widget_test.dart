@@ -8,7 +8,6 @@ import 'package:fieldforce/main.dart';
 import 'package:fieldforce/models/geo_tag.dart';
 import 'package:fieldforce/screens/main_shell.dart';
 import 'package:fieldforce/services/device_service.dart';
-import 'package:fieldforce/utils/formatters.dart';
 
 /// Pretend camera and GPS, because tests run on a computer.
 class FakeDevice extends DeviceService {
