@@ -97,3 +97,15 @@ Provider selection, consent, liveness, secure template handling and retention po
 ## 8. Release / handover status
 
 The backend has a passing reported CI baseline, but this is **not a production-ready sign-off**. Face provider integration, performance business rules, PostgreSQL migration/seed procedures and full frontend end-to-end testing remain open. Merge to `main` only after the project owner and QA team review the findings and approve the release.
+
+
+## 9. Verified backend updates — 18 December 2026
+
+- Backend API routers are now available under both the existing paths and the `/api/v1` prefix. The existing paths remain supported for compatibility.
+- GPS tracking start returns the active session on a repeated start request; it does not create a second active session.
+- GPS request schema tests cover coordinate bounds, non-negative accuracy/speed and timezone-aware offline timestamps.
+- Payroll salary assignment overrides are validated against component-code syntax and the selected salary structure's declared components.
+- The PRD-to-route mapping and remaining API contract differences are documented in `API_CONTRACT_STATUS.md`.
+- GitHub Actions Backend CI passed on commit `8048d89434f2067f025b375292b079aca3117beb`: compilation succeeded and 42 tests passed. [CI run 107](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336466611).
+
+These results verify the automated backend checks only. They do not verify PostgreSQL migrations, production object storage, live face/liveness verification, frontend integration or end-to-end behavior.
