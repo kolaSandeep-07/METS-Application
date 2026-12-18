@@ -47,7 +47,7 @@ The backend has a meaningful FastAPI foundation and automated tests. However, th
 - Legacy `POST /attendance/check-in` and `POST /attendance/check-out` call that provider gate before attendance writes.
 - The face demo capture endpoint validates a JPEG/PNG/WEBP upload in memory and discards it. It does not match a face, perform liveness, persist the image or create attendance.
 - The Employee face-check screen is explicitly labelled demo-only and no longer lets a user manually choose “Match” or “No match”.
-- **Important remaining client gap:** the Employee app still contains local prototype attendance behavior. It must not be treated as authoritative attendance or used for production acceptance. It must be replaced by the backend face-attendance flow and fail closed on provider/network failure.
+- **Client safeguard added in this branch:** the Employee home/check-in UI no longer creates local attendance success; it tells the user that check-in/check-out remain blocked until live server-side face matching and liveness are configured. The old in-memory store/model remains prototype code and must not be treated as authoritative attendance. Replace it with the backend face-attendance flow before production.
 
 ## Mandatory company decisions / external dependencies
 
