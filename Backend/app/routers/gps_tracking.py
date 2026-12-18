@@ -141,11 +141,11 @@ def start_tracking(
         .first()
     )
 
+    # Attendance check-in may create the GPS session automatically. Make
+    # this endpoint safe to call afterward (or retry after a network timeout)
+    # by returning the existing active session instead of a false conflict.
     if active_session:
-        raise HTTPException(
-            status_code=409,
-            detail="GPS tracking is already active",
-        )
+        return active_session
 
     session = TrackingSession(
         employee_id=employee.id,
