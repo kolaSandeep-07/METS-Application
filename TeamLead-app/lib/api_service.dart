@@ -40,6 +40,7 @@ class TeamLeadApiService {
   }
   Future<List<Map<String, dynamic>>> getTeamEmployees() => _getList('/team-leads/me/employees');
   Future<Map<String, dynamic>> getAttendanceSummary() => _get('/team-leads/attendance-summary');
+  Future<List<Map<String, dynamic>>> getTeamLeaveRequests() => _getList('/leaves/team-requests');
   Future<List<Map<String, dynamic>>> getTeamAttendance({String? date}) =>
       _getList('/team-leads/attendance', query: date == null ? null : {'attendance_date': date});
   Future<List<Map<String, dynamic>>> getVisitHistory({String? status, int skip = 0, int limit = 100}) =>
