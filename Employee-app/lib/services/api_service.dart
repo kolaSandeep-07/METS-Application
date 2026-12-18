@@ -133,8 +133,8 @@ class ApiService {
       throw ApiException('Select exactly one customer or retailer.');
     }
     final response = await _post('/visits', {
-      if (customerId != null) 'customer_id': customerId,
-      if (retailerId != null) 'retailer_id': retailerId,
+      if (customerId case final id?) 'customer_id': id,
+      if (retailerId case final id?) 'retailer_id': id,
       'visit_date': visitDate.toIso8601String().split('T').first,
       'purpose': purpose,
       if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
