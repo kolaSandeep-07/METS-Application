@@ -64,7 +64,6 @@ class TeamLeadShell extends StatefulWidget {
 
 class _TeamLeadShellState extends State<TeamLeadShell> {
   _Tab _tab = _Tab.home;
-  bool _monthly = false;
   VisitStatus _reviewStatus = VisitStatus.pending;
   Employee? _reviewEmployee;
 
@@ -76,7 +75,6 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
 
   void _selectTab(_Tab tab) => setState(() {
     _tab = tab;
-    _monthly = false;
     _reviewEmployee = null;
     _reviewStatus = VisitStatus.pending;
   });
@@ -85,11 +83,6 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
     _tab = _Tab.reviews;
     _reviewEmployee = employee;
     _reviewStatus = VisitStatus.pending;
-  });
-
-  void _openMonthly() => setState(() {
-    _tab = _Tab.performance;
-    _monthly = true;
   });
 
   Future<void> _openEmployee(Employee employee) async {
@@ -135,13 +128,7 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
           onMap: _map,
           onEmployee: _openEmployee,
         ),
-        _Tab.performance =>
-          _monthly
-              ? MonthlyPage(
-                  data: data,
-                  onBack: () => setState(() => _monthly = false),
-                )
-              : TargetsPage(data: data, onMonthly: _openMonthly),
+        _Tab.performance => TargetsPage(data: data),
         _Tab.profile => ProfilePage(
           data: data,
           onTeam: () => _selectTab(_Tab.team),
