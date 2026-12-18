@@ -449,92 +449,27 @@ class EmployeeTile extends StatelessWidget {
 class TeamMapPage extends StatelessWidget {
   const TeamMapPage({super.key, required this.data});
   final FieldForceData data;
+
   @override
-  Widget build(BuildContext context) {
-    final active = data.employees
-        .where((person) => person.attendance.onDuty)
-        .toList();
-    const positions = [(-.68, -.58), (.32, -.31), (-.49, .24), (.66, .56)];
-    return Scaffold(
-      appBar: pageBar('Team map', trailing: const Caption('Updated 12:35 PM')),
-      body: PageList(
-        children: [
-          SchematicMap(
-            height: 255,
-            markers: [
-              for (final (index, employee) in active.indexed)
-                MapMarker(
-                  employee.firstName,
-                  positions[index % 4].$1,
-                  positions[index % 4].$2,
-                  employee.attendance == Attendance.late ? yellow : green,
-                ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: pageBar('Team map'),
+    body: const PageList(
+      children: [
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.location_disabled_outlined, size: 34, color: muted),
+              SizedBox(height: 10),
+              Text('Live team locations are unavailable', style: TextStyle(fontWeight: FontWeight.w700)),
+              SizedBox(height: 6),
+              Caption('The current Team Lead API provides attendance coordinates but does not provide a live location feed or map endpoint. No sample pins are shown.'),
             ],
           ),
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: title('${active.length} employees on duty'),
-                    ),
-                    const StatusPill(
-                      'Sample locations',
-                      green,
-                      Color(0xFF163629),
-                    ),
-                  ],
-                ),
-                for (final employee in active)
-                  InkWell(
-                    onTap: () async {
-                      final review = await openPage<bool>(
-                        context,
-                        EmployeePage(data: data, employee: employee),
-                      );
-                      if (context.mounted && review == true)
-                        Navigator.of(context).pop(employee);
-                    },
-                    child: TextRow(
-                      employee.name,
-                      '${employee.area} · ${employee.updated}',
-                      divider: employee != active.first,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Location not shown',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    StatusPill('2', muted, line),
-                  ],
-                ),
-                SizedBox(height: 6),
-                Caption(
-                  'Kiran Rao is on leave. Deepak Varma has not checked in.',
-                ),
-              ],
-            ),
-          ),
-          const Note(
-            'Location is shared only between check-in and check-out, Mon–Sat 9:00 AM – 7:00 PM.',
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }
 
 class EmployeePage extends StatelessWidget {
@@ -544,12 +479,9 @@ class EmployeePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visits = data.visits.where(
-      (visit) => visit.employee == employee && visit.id != 'FV-2203',
-    );
+    final visits = data.visits.where((visit) => visit.employee.id == employee.id);
     final pending = data.count(VisitStatus.pending, employee: employee);
-    final hasLocation = employee.attendance.onDuty;
-    final isRavi = employee.id == 'BDE-10427';
+    final attendance = data.attendanceRecords.where((row) => row['employee_id'] == employee.profileId).firstOrNull;
     return Scaffold(
       appBar: pageBar(
         employee.name,
@@ -584,27 +516,14 @@ class EmployeePage extends StatelessWidget {
                       : employee.summary,
                 ),
                 TextRow(
-                  'Last location',
-                  hasLocation
-                      ? '${employee.area} · ${employee.updated}'
-                      : 'Location not shared',
+                  'Territory',
+                  employee.area ?? 'Not provided',
                   divider: true,
                 ),
               ],
             ),
           ),
-          if (hasLocation)
-            SchematicMap(
-              height: 110,
-              markers: [
-                MapMarker(
-                  '${employee.firstName} · ${employee.updated}',
-                  .05,
-                  .05,
-                  green,
-                ),
-              ],
-            ),
+
           Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,7 +531,7 @@ class EmployeePage extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(child: title("Today's visits", size: 14)),
-                    Caption('${employee.visits} of ${employee.planned}'),
+                    Caption('${employee.visits} visits in returned history'),
                   ],
                 ),
                 if (visits.isEmpty)
@@ -658,14 +577,10 @@ class EmployeePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                title('December target', size: 14),
-                ProgressMetric(
-                  'Sales value',
-                  '₹${employee.sales}L / ₹5L',
-                  employee.salesProgress,
-                ),
-                if (isRavi)
-                  const ProgressMetric('Field visits', '58 / 120', 58 / 120),
+                title('Visit performance', size: 14),
+                Text('${employee.performance}% achievement on calculated visit targets'),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: (employee.performance / 100).clamp(0, 1)),
               ],
             ),
           ),
@@ -673,36 +588,15 @@ class EmployeePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                title('Recent attendance', size: 14),
-                if (isRavi) ...[
-                  const _HistoryRow(
-                    'Mon 30 Nov',
-                    '9:22 AM – 6:41 PM',
-                    Attendance.present,
-                  ),
-                  const _HistoryRow(
-                    'Sat 28 Nov',
-                    '9:51 AM – 6:35 PM',
-                    Attendance.late,
-                  ),
-                  const _HistoryRow(
-                    'Fri 27 Nov',
-                    '9:28 AM – 6:30 PM',
-                    Attendance.present,
-                  ),
-                ] else
-                  _HistoryRow(
-                    'Wed 2 Dec',
-                    employee.summary,
-                    employee.attendance,
-                  ),
-                TextButton(
-                  onPressed: () => openPage<void>(
-                    context,
-                    EmployeeAttendancePage(employee: employee),
-                  ),
-                  child: const Text('View attendance history'),
-                ),
+                title('Latest attendance record', size: 14),
+                if (attendance == null)
+                  const Caption('No attendance record was returned for today.')
+                else ...[
+                  TextRow('Date', attendance['attendance_date']?.toString() ?? '—'),
+                  TextRow('Check-in', attendance['check_in']?.toString() ?? '—', divider: true),
+                  TextRow('Check-out', attendance['check_out']?.toString() ?? 'Not checked out', divider: true),
+                  TextRow('Approval', attendance['approval_status']?.toString() ?? 'Pending', divider: true),
+                ],
               ],
             ),
           ),
@@ -768,11 +662,11 @@ class ProfilePage extends StatelessWidget {
         color: surface,
         child: Column(
           children: [
-            const Initials('PS', size: 68, color: blue),
+            Initials(data.leadName.split(' ').where((part) => part.isNotEmpty).map((part) => part[0]).take(2).join(), size: 68, color: blue),
             const SizedBox(height: 10),
-            title('Priya Sharma', size: 22),
+            title(data.leadName, size: 22),
             const SizedBox(height: 5),
-            const Caption('Team Lead · TL-2041'),
+            const Caption('Team Lead · Signed in'),
           ],
         ),
       ),
@@ -783,13 +677,8 @@ class ProfilePage extends StatelessWidget {
             Panel(
               child: Column(
                 children: [
-                  const TextRow('Territory', 'Hyderabad West'),
-                  TextRow(
-                    'Team',
-                    '${data.employees.length} employees',
-                    divider: true,
-                  ),
-                  const TextRow('Mobile', '+91 98XXX XX118', divider: true),
+                  TextRow('Assigned employees', '${data.employees.length}'),
+                  TextRow('Pending visit reviews', '${data.count(VisitStatus.pending)}', divider: true),
                 ],
               ),
             ),
