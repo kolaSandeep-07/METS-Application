@@ -89,6 +89,7 @@ class FieldForceData extends ChangeNotifier {
   String leadName = 'Team Lead';
   Map<String, dynamic>? attendanceSummary;
   List<Map<String, dynamic>> attendanceRecords = [];
+  List<Map<String, dynamic>> leaveRecords = [];
   List<Map<String, dynamic>> performanceRecords = [];
 
   Future<void> load() async {
@@ -103,6 +104,7 @@ class FieldForceData extends ChangeNotifier {
         TeamLeadApiService.instance.getTeamAttendance(),
         TeamLeadApiService.instance.getAttendanceSummary(),
         TeamLeadApiService.instance.getTeamPerformance(),
+        TeamLeadApiService.instance.getTeamLeaveRequests(),
       ]);
       final me = results[0] as Map<String, dynamic>;
       leadName = me['full_name']?.toString() ?? 'Team Lead';
@@ -111,6 +113,7 @@ class FieldForceData extends ChangeNotifier {
       attendanceRecords = results[3] as List<Map<String, dynamic>>;
       attendanceSummary = results[4] as Map<String, dynamic>;
       performanceRecords = results[5] as List<Map<String, dynamic>>;
+      leaveRecords = results[6] as List<Map<String, dynamic>>;
 
       final today = DateTime.now();
       final todayRecords = attendanceRecords.where((row) {
@@ -124,7 +127,18 @@ class FieldForceData extends ChangeNotifier {
         final attendance = todayRecords.where((r) => _int(r['employee_id']) == profileId).firstOrNull;
         final checkIn = attendance?['check_in']?.toString();
         final checkInTime = checkIn == null ? null : DateTime.tryParse(checkIn)?.toLocal();
-        final status = checkIn == null ? Attendance.absent : Attendance.present;
+        final dateKey = '${today.year.toString().padLeft(4,'0')}-${today.month.toString().padLeft(2,'0')}-${today.day.toString().padLeft(2,'0')}';
+        final onApprovedLeave = leaveRecords.any((leave) =>
+          _int(leave['employee_id']) == profileId &&
+          leave['status'] == 'approved' &&
+          (leave['start_date']?.toString() ?? '9999') <= dateKey &&
+          (leave['end_date']?.toString() ?? '0000') >= dateKey,
+        );
+        final status = checkIn != null
+            ? Attendance.present
+            : onApprovedLeave
+                ? Attendance.leave
+                : Attendance.absent;
         final perf = performanceRecords.where((r) => _int(r['employee_user_id']) == userId).firstOrNull;
         final perfItems = (perf?['performance'] as List?)?.whereType<Map<String,dynamic>>().toList() ?? [];
         final visitMetric = perfItems.where((p) => p['metric'] == 'visits' && p['calculation_available'] == true).firstOrNull;
