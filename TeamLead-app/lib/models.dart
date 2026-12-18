@@ -105,6 +105,7 @@ class FieldForceData extends ChangeNotifier {
   final Map<String, Recommendation> recommendations = {};
   bool loading = false;
   String? loadError;
+  String leadName = 'Team Lead';
   Map<String, dynamic>? attendanceSummary;
   List<Map<String, dynamic>> attendanceRecords = [];
   List<Map<String, dynamic>> performanceRecords = [];
@@ -115,17 +116,20 @@ class FieldForceData extends ChangeNotifier {
     notifyListeners();
     try {
       final results = await Future.wait([
+        TeamLeadApiService.instance.getMe(),
         TeamLeadApiService.instance.getTeamEmployees(),
         TeamLeadApiService.instance.getVisitHistory(),
         TeamLeadApiService.instance.getTeamAttendance(),
         TeamLeadApiService.instance.getAttendanceSummary(),
         TeamLeadApiService.instance.getTeamPerformance(),
       ]);
-      final employeeRows = results[0] as List<Map<String, dynamic>>;
-      final visitRows = results[1] as List<Map<String, dynamic>>;
-      attendanceRecords = results[2] as List<Map<String, dynamic>>;
-      attendanceSummary = results[3] as Map<String, dynamic>;
-      performanceRecords = results[4] as List<Map<String, dynamic>>;
+      final me = results[0] as Map<String, dynamic>;
+      leadName = me['full_name']?.toString() ?? 'Team Lead';
+      final employeeRows = results[1] as List<Map<String, dynamic>>;
+      final visitRows = results[2] as List<Map<String, dynamic>>;
+      attendanceRecords = results[3] as List<Map<String, dynamic>>;
+      attendanceSummary = results[4] as Map<String, dynamic>;
+      performanceRecords = results[5] as List<Map<String, dynamic>>;
 
       final today = DateTime.now();
       final todayRecords = attendanceRecords.where((row) {
@@ -201,6 +205,7 @@ class FieldForceData extends ChangeNotifier {
   int attendanceCount(Attendance status) => employees.where((e) => e.attendance == status).length;
   int get approvedToday => visits.where((v) => v.status == VisitStatus.approved).length;
   int get fieldVisits => approvedToday;
+  int get visitsInHistory => visits.length;
   double get salesInLakhs => 0;
   int get salesPercent {
     final values = performanceRecords.expand((e) => (e['performance'] as List? ?? const []).whereType<Map<String,dynamic>>()).where((p) => p['calculation_available'] == true).map((p) => _num(p['achievement_percentage'])).whereType<double>().toList();
