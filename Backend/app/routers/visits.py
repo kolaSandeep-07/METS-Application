@@ -34,10 +34,13 @@ def visible_visits(db: Session, user: User):
         team_user_ids = (
             db.query(EmployeeProfile.user_id)
             .join(Team, EmployeeProfile.team_id == Team.id)
+            .join(User, User.id == EmployeeProfile.user_id)
             .filter(
                 Team.team_lead_user_id == user.id,
                 Team.is_active.is_(True),
-                EmployeeProfile.is_active.is_(True)
+                EmployeeProfile.is_active.is_(True),
+                User.is_active.is_(True),
+                User.role == "employee",
             )
         )
 
