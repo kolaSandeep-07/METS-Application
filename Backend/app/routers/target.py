@@ -323,7 +323,7 @@ def my_targets(
 # Team Lead views targets assigned to their team and employees
 @router.get("/team", response_model=list[TargetResponse])
 def team_targets(
-    month: str | None = Query(default=None, pattern=r"^\\d{4}-(0[1-9]|1[0-2])$"),
+    month: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
