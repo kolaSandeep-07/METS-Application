@@ -11,8 +11,6 @@ class TargetsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final salesOrder = [...data.employees]
-      ..sort((a, b) => b.salesProgress.compareTo(a.salesProgress));
     return Column(
       children: [
         ColoredBox(
@@ -21,8 +19,8 @@ class TargetsPage extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                Expanded(child: title('Team targets', size: 24)),
-                const StatusPill('December 2026', textMain, line),
+                Expanded(child: title('Team performance', size: 24)),
+                const StatusPill('Live data', green, Color(0xFF163629)),
               ],
             ),
           ),
@@ -30,94 +28,45 @@ class TargetsPage extends StatelessWidget {
         Expanded(
           child: PageList(
             children: [
-              Panel(
-                child: Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 82,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CircularProgressIndicator(
-                            value: data.salesPercent / 100,
-                            color: lightBlue,
-                            backgroundColor: line,
-                            strokeWidth: 8,
-                            strokeCap: StrokeCap.round,
-                          ),
-                          Center(
-                            child: title('${data.salesPercent}%', size: 19),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 17),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Caption('Team sales value'),
+              if (data.loading)
+                const Center(child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(),
+                ))
+              else if (data.performanceRecords.isEmpty)
+                const EmptyMessage('No team performance records are available.')
+              else
+                for (final member in data.performanceRecords) ...[
+                  Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title(member['employee_name']?.toString() ?? 'Employee', size: 15),
+                        const SizedBox(height: 8),
+                        for (final item in (member['performance'] as List? ?? const []).whereType<Map<String, dynamic>>()) ...[
                           Text(
-                            '₹${data.salesInLakhs.toStringAsFixed(1)}L of ₹30L',
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
+                            item['target_name']?.toString() ?? item['metric']?.toString() ?? 'Target',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 4),
+                          if (item['calculation_available'] == true) ...[
+                            ProgressMetric(
+                              '${item['achieved_value']} / ${item['target_value']}',
+                              '${(item['achievement_percentage'] as num?)?.toStringAsFixed(1) ?? '0'}%',
+                              (((item['achievement_percentage'] as num?)?.toDouble() ?? 0) / 100).clamp(0, 1),
                             ),
-                          ),
-                          const Caption(
-                            '29 days left',
-                            color: green,
-                            bold: true,
-                          ),
+                          ] else
+                            Caption(item['message']?.toString() ?? 'Calculation is not available.'),
+                          const SizedBox(height: 8),
                         ],
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    title('Team targets'),
-                    ProgressMetric(
-                      'Field visits',
-                      '${data.fieldVisits} / 720',
-                      data.fieldVisits / 720,
-                    ),
-                    const ProgressMetric(
-                      'New outlets onboarded',
-                      '38 / 60',
-                      38 / 60,
-                    ),
-                    const ProgressMetric(
-                      'Collections',
-                      '₹7.9L / ₹12L',
-                      7.9 / 12,
-                    ),
-                  ],
-                ),
-              ),
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    title('Sales by employee'),
-                    for (final employee in salesOrder)
-                      ProgressMetric(
-                        employee.name,
-                        '₹${employee.sales}L / ₹5L',
-                        employee.salesProgress,
-                        color: employee.salesProgress < .5 ? orange : lightBlue,
-                      ),
-                  ],
-                ),
-              ),
+                  ),
+                ],
               const Note(
-                'Only approved and eligible visits count towards targets.',
+                'Only performance metrics calculated by the backend are displayed. Sales, collections and payroll figures are not fabricated.',
                 icon: Icons.info_outline,
               ),
-              primary('Verify monthly performance', onMonthly),
             ],
           ),
         ),
