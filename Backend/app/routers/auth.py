@@ -6,6 +6,7 @@ from sqlalchemy import or_
 from app.core.dependencies import get_db
 from app.models.user import User
 from app.models.employee import EmployeeProfile
+from app.models.team_lead import TeamLeadProfile
 from app.schemas.user import LoginRequest
 from app.core.security import verify_password, create_access_token
 
@@ -64,6 +65,27 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is inactive"
         )
+
+    if user.role == "employee":
+        active_profile = db.query(EmployeeProfile.id).filter(
+            EmployeeProfile.user_id == user.id,
+            EmployeeProfile.is_active.is_(True),
+        ).first()
+        if not active_profile:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Employee profile is inactive or unavailable",
+            )
+    elif user.role == "team_lead":
+        active_profile = db.query(TeamLeadProfile.id).filter(
+            TeamLeadProfile.user_id == user.id,
+            TeamLeadProfile.is_active.is_(True),
+        ).first()
+        if not active_profile:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Team Lead profile is inactive or unavailable",
+            )
 
     # Generate JWT token
     access_token = create_access_token(
