@@ -63,8 +63,16 @@ class SalaryAssignmentCreate(BaseModel):
     @field_validator("component_overrides")
     @classmethod
     def validate_override_values(cls, value):
-        if any(not key.strip() or amount < 0 for key, amount in value.items()):
-            raise ValueError("Override keys must be non-empty and amounts non-negative")
+        import re
+
+        if any(
+            not re.fullmatch(r"[A-Z][A-Z0-9_]{1,39}", key)
+            or amount < 0
+            for key, amount in value.items()
+        ):
+            raise ValueError(
+                "Override keys must be valid component codes and amounts non-negative"
+            )
         return value
 
     @model_validator(mode="after")
