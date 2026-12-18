@@ -32,7 +32,7 @@ def request_correction(
         raise HTTPException(status_code=404, detail="Active employee profile not found")
 
     attendance = db.query(Attendance).filter(
-        Attendance.id == data.attendance_id if hasattr(data, "attendance_id") else False
+        Attendance.id == data.attendance_id
     ).first()
     if not attendance:
         raise HTTPException(status_code=404, detail="Attendance record not found")
