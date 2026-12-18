@@ -502,7 +502,7 @@ class EmployeePage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           title('Market Executive', size: 14),
-                          Caption('${employee.id} · Hyderabad West'),
+                          Caption('${employee.id} · ${employee.area ?? 'Territory not assigned'}'),
                         ],
                       ),
                     ),
@@ -511,9 +511,7 @@ class EmployeePage extends StatelessWidget {
                 const SizedBox(height: 5),
                 TextRow(
                   'Checked in',
-                  hasLocation
-                      ? '${employee.checkIn} · selfie verified'
-                      : employee.summary,
+                  employee.checkIn == null ? employee.summary : '${employee.checkIn} · check-in recorded',
                 ),
                 TextRow(
                   'Territory',
