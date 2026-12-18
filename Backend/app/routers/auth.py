@@ -134,4 +134,4 @@ def change_password(
 
     current_user.hashed_password = hash_password(data.new_password)
     db.commit()
-    return {"message": "Password changed successfully. Sign in again on other devices."}
+    return {"message": "Password changed successfully."}
