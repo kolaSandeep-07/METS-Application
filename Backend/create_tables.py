@@ -18,3 +18,4 @@ import app.models.face_enrollment
 Base.metadata.create_all(bind=engine)
 
 print("All tables created successfully!")
+import app.models.audit_log
