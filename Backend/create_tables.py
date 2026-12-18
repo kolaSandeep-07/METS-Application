@@ -15,6 +15,7 @@ import app.models.target
 import app.models.notification
 import app.models.face_enrollment
 import app.models.audit_log
+import app.models.gps_tracking
 
 Base.metadata.create_all(bind=engine)
 
