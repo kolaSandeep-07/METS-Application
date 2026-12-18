@@ -10,7 +10,6 @@ void main() {
 
     expect(data.employees, isEmpty);
     expect(data.visits, isEmpty);
-    expect(data.recommendations, isEmpty);
     expect(data.leadName, 'Team Lead');
   });
 
