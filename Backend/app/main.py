@@ -15,6 +15,7 @@ from app.routers import approvals
 from app.routers import target
 from app.routers import performance
 from app.routers import notifications
+from app.routers import face_verification
 
 app = FastAPI(
     swagger_ui_parameters={
@@ -56,6 +57,7 @@ app.include_router(approvals.router)
 app.include_router(target.router)
 app.include_router(performance.router)
 app.include_router(notifications.router)
+app.include_router(face_verification.router)
 
 @app.get("/auth/me")
 def get_my_profile(
