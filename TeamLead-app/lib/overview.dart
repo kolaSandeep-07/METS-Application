@@ -101,70 +101,14 @@ class HomePage extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: ListenableBuilder(
-            listenable: fieldWork,
-            builder: (context, _) => Panel(
-              onTap: () =>
-                  openPage<void>(context, FieldWorkPage(data: fieldWork)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: title('My field work', size: 14)),
-                      if (!fieldWork.loading)
-                        StatusPill(
-                          fieldWork.active == null
-                              ? 'Checked out'
-                              : 'Checked in',
-                          fieldWork.active == null ? muted : green,
-                          fieldWork.active == null
-                              ? line
-                              : const Color(0xFF163629),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 5,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: fieldWork.loading
-                            ? null
-                            : () => openAttendanceEvidence(
-                                context,
-                                fieldWork,
-                                checkout: fieldWork.active != null,
-                              ),
-                        icon: const Icon(Icons.schedule, size: 16),
-                        label: Text(
-                          fieldWork.loading
-                              ? 'Attendance'
-                              : fieldWork.active == null
-                              ? 'Check in'
-                              : 'Check out',
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => openPage<void>(
-                          context,
-                          FieldWorkPage(data: fieldWork, openVisits: true),
-                        ),
-                        icon: const Icon(Icons.pin_drop_outlined, size: 16),
-                        label: const Text('My visits'),
-                      ),
-                      TextButton(
-                        onPressed: () => openPage<void>(
-                          context,
-                          FieldWorkPage(data: fieldWork),
-                        ),
-                        child: const Text('Attendance & GPS'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+          child: Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title('Team Lead attendance', size: 14),
+                const SizedBox(height: 6),
+                const Caption('Personal Team Lead check-in and check-out are not connected to a backend endpoint yet. Employee attendance records below are loaded from the server.'),
+              ],
             ),
           ),
         ),
@@ -176,7 +120,7 @@ class HomePage extends StatelessWidget {
                 child: Panel(
                   onTap: onReviews,
                   child: _HomeMetric(
-                    label: 'Visits today',
+                    label: 'Visits in history',
                     value: '${data.visitsInHistory}',
                     suffix: 'in team history',
                     fraction: data.visitsInHistory == 0 ? 0 : 1,
@@ -188,7 +132,7 @@ class HomePage extends StatelessWidget {
                 child: Panel(
                   onTap: onTargets,
                   child: _HomeMetric(
-                    label: 'Team target',
+                    label: 'Average visit target',
                     value: '${data.salesPercent}%',
                     fraction: data.salesPercent / 100,
                   ),
