@@ -59,7 +59,7 @@ class HomePage extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Initials('PS', size: 46, color: Color(0xFF1B284D)),
+                      Initials(data.leadName.split(' ').where((part) => part.isNotEmpty).map((part) => part[0]).take(2).join(), size: 46, color: const Color(0xFF1B284D)),
                     ],
                   ),
                 ),
@@ -71,7 +71,7 @@ class HomePage extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: title('Today · Wed, 2 Dec', size: 14),
+                              child: title('Today · ${_todayLabel()}', size: 14),
                             ),
                             StatusPill(
                               '${data.employees.length} in team',
