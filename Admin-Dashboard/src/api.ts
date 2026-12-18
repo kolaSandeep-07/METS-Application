@@ -20,7 +20,9 @@ async function request<T>(path:string, options:RequestInit = {}):Promise<T>{
  if(!response.ok){
    if(response.status===401){clearAdminSession()}
    const detail=body && typeof body==='object' ? body.detail : null
-   throw new Error(typeof detail==='string'?detail:`API request failed (${response.status})`)
+   const detailText=typeof detail==='string'?detail:detail && typeof detail==='object'?(detail.message || JSON.stringify(detail)):null
+   const method=(options.method || 'GET').toUpperCase()
+   throw new Error(`${method} ${path} failed (${response.status})${detailText?': '+detailText:''}`)
  }
  return body as T
 }
