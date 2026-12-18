@@ -25,6 +25,7 @@ from app.routers import visit_history
 from app.routers import reports
 from app.routers import attendance_corrections
 from app.routers import payroll
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
     swagger_ui_parameters={
@@ -34,7 +35,13 @@ app = FastAPI(
     description="Backend API for the METS Employee App",
     version="1.0.0"
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Record write requests without storing request bodies, credentials, or personal payloads.
 @app.middleware("http")

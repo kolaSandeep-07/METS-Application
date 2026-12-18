@@ -1,9 +1,8 @@
+
 import 'dart:typed_data';
 
 import 'geo_tag.dart';
 
-/// The approval state of a field visit. An enum is a fixed list of choices,
-/// so you can never accidentally write "aproved" with a typo.
 enum VisitStatus {
   draft('Draft'),
   pending('Pending'),
@@ -13,15 +12,28 @@ enum VisitStatus {
 
   const VisitStatus(this.label);
 
-  /// Text shown on the status chip.
   final String label;
 
-  /// Convert the backend's string ("pending", "approved", ...) to the enum.
-  static VisitStatus fromApi(String value) =>
-      VisitStatus.values.firstWhere((s) => s.name == value.toLowerCase());
+  static VisitStatus fromApi(String value) {
+    switch (value.toLowerCase()) {
+      case 'draft':
+        return VisitStatus.draft;
+      case 'submitted':
+      case 'pending':
+        return VisitStatus.pending;
+      case 'approved':
+        return VisitStatus.approved;
+      case 'correction_requested':
+      case 'correction':
+        return VisitStatus.correction;
+      case 'rejected':
+        return VisitStatus.rejected;
+      default:
+        throw FormatException('Unknown visit status: $value');
+    }
+  }
 }
 
-/// One step in a visit's approval history ("Submitted for approval" ...).
 class VisitEvent {
   const VisitEvent({
     required this.title,
@@ -31,32 +43,32 @@ class VisitEvent {
     this.note,
   });
 
-  final String title; // "Correction requested"
-  final String by; // "Priya Sharma" or "You"
-  final String time; // "Today 12:30 PM"
-  final VisitStatus? status; // decides the dot color (null = grey)
-  final String? note; // e.g. "GPS verified"
+  final String title;
+  final String by;
+  final String time;
+  final VisitStatus? status;
+  final String? note;
 
-  factory VisitEvent.fromJson(Map<String, dynamic> json) => VisitEvent(
-    title: json['title'] as String,
-    by: json['by'] as String,
-    time: json['time'] as String,
-    status: json['status'] == null
-        ? null
-        : VisitStatus.fromApi(json['status'] as String),
-    note: json['note'] as String?,
-  );
+  factory VisitEvent.fromJson(Map<String, dynamic> json) {
+    return VisitEvent(
+      title: json['title']?.toString() ?? '',
+      by: json['by']?.toString() ?? '',
+      time: json['time']?.toString() ?? '',
+      status: json['status'] == null
+          ? null
+          : VisitStatus.fromApi(json['status'].toString()),
+      note: json['note']?.toString(),
+    );
+  }
 }
 
-/// One photo of a visit.
 class VisitPhoto {
   const VisitPhoto(this.label, {this.bytes});
 
   final String label;
-  final Uint8List? bytes; // the image itself. null = sample data
+  final Uint8List? bytes;
 }
 
-/// One field visit to a shop / distributor.
 class Visit {
   const Visit({
     required this.id,
@@ -76,37 +88,33 @@ class Visit {
     this.history = const [],
   });
 
-  final String id; // e.g. "FV-2291"
-  final String outletName; // e.g. "Sri Sai Traders"
-  final String area; // e.g. "Kukatpally"
-  final String outletType; // Retailer / Distributor
+  final String id;
+  final String outletName;
+  final String area;
+  final String outletType;
   final VisitStatus status;
-  final String timeLabel; // e.g. "Today 11:05 AM"
-  final String location; // e.g. "KPHB Colony, Kukatpally" (from GPS)
-  final GeoTag? geo; // the exact GPS reading
-  final String purpose; // Order booking / Follow-up / New outlet ...
+  final String timeLabel;
+  final String location;
+  final GeoTag? geo;
+  final String purpose;
   final String contactPerson;
   final String notes;
-  final String? teamLeadComment; // the "?" means this can be null (no comment)
+  final String? teamLeadComment;
   final List<VisitPhoto> photos;
-  final int? orderValue; // in rupees
-  final List<VisitEvent> history; // newest first
+  final int? orderValue;
+  final List<VisitEvent> history;
 
-  /// "Sri Sai Traders, Kukatpally". A draft may have no area yet.
   String get title => area.isEmpty ? outletName : '$outletName, $area';
 
   int get photoCount => photos.length;
 
-  /// True when the Team Lead wants something fixed.
   bool get needsAttention => status == VisitStatus.correction;
 
-  /// Only drafts and visits sent back for correction can be edited.
-  /// Approved visits are read-only (as the design says).
   bool get isEditable =>
-      status == VisitStatus.draft || status == VisitStatus.correction;
+      status == VisitStatus.draft ||
+      status == VisitStatus.correction ||
+      status == VisitStatus.rejected;
 
-  /// Returns a copy with some fields changed. Objects here are immutable
-  /// (all fields are final), so "editing" a visit = making a changed copy.
   Visit copyWith({
     String? outletName,
     String? area,
@@ -146,27 +154,69 @@ class Visit {
     );
   }
 
+  /// Converts the existing local/demo JSON format.
   factory Visit.fromJson(Map<String, dynamic> json) {
     return Visit(
-      id: json['id'] as String,
-      outletName: json['outlet_name'] as String,
-      area: json['area'] as String,
-      outletType: json['outlet_type'] as String,
-      status: VisitStatus.fromApi(json['status'] as String),
-      timeLabel: json['time_label'] as String,
-      location: (json['location'] as String?) ?? '',
-      purpose: (json['purpose'] as String?) ?? 'Order booking',
-      contactPerson: (json['contact_person'] as String?) ?? '',
-      notes: (json['notes'] as String?) ?? '',
-      teamLeadComment: json['team_lead_comment'] as String?,
+      id: json['id'].toString(),
+      outletName: json['outlet_name']?.toString() ?? '',
+      area: json['area']?.toString() ?? '',
+      outletType: json['outlet_type']?.toString() ?? '',
+      status: VisitStatus.fromApi(json['status']?.toString() ?? 'draft'),
+      timeLabel: json['time_label']?.toString() ?? '',
+      location: json['location']?.toString() ?? '',
+      purpose: json['purpose']?.toString() ?? 'Order booking',
+      contactPerson: json['contact_person']?.toString() ?? '',
+      notes: json['notes']?.toString() ?? '',
+      teamLeadComment: json['team_lead_comment']?.toString(),
       photos: [
-        for (final label in (json['photos'] as List?) ?? const [])
-          VisitPhoto(label as String),
+        for (final item in (json['photos'] as List?) ?? const [])
+          VisitPhoto(item.toString()),
       ],
-      orderValue: json['order_value'] as int?,
+      orderValue: int.tryParse(json['order_value']?.toString() ?? ''),
       history: ((json['history'] as List?) ?? const [])
-          .map((e) => VisitEvent.fromJson(e as Map<String, dynamic>))
+          .whereType<Map>()
+          .map(
+            (item) => VisitEvent.fromJson(
+              Map<String, dynamic>.from(item),
+            ),
+          )
           .toList(),
+    );
+  }
+
+  /// Converts the actual FastAPI VisitResponse.
+  factory Visit.fromBackendJson(Map<String, dynamic> json) {
+    final customerId = json['customer_id'];
+    final retailerId = json['retailer_id'];
+
+    final visitDate = DateTime.tryParse(
+      json['visit_date']?.toString() ?? '',
+    );
+
+    final dateLabel = visitDate == null
+        ? 'Date unavailable'
+        : '${visitDate.day.toString().padLeft(2, '0')}/'
+          '${visitDate.month.toString().padLeft(2, '0')}/'
+          '${visitDate.year}';
+
+    final partyName = customerId != null
+        ? 'Customer #$customerId'
+        : retailerId != null
+            ? 'Retailer #$retailerId'
+            : 'Unassigned visit';
+
+    return Visit(
+      id: json['id'].toString(),
+      outletName: partyName,
+      area: '',
+      outletType: customerId != null ? 'Customer' : 'Retailer',
+      status: VisitStatus.fromApi(
+        json['status']?.toString() ?? 'draft',
+      ),
+      timeLabel: dateLabel,
+      purpose: json['purpose']?.toString() ?? '',
+      notes: json['notes']?.toString() ?? '',
+      teamLeadComment: json['rejection_reason']?.toString(),
     );
   }
 }

@@ -1,17 +1,14 @@
+
 import 'dart:typed_data';
 
+import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../services/device_service.dart';
 import '../theme/app_theme.dart';
 import 'main_shell.dart';
 
 enum _Scan { ready, scanning, captured }
 
-/// Sign in, step 2 of 2 (PDF page 6).
-///
-/// DEMO ONLY: captures a selfie but does not perform face matching or
-/// liveness detection. Production access must be gated by backend verification.
 class FaceCheckScreen extends StatefulWidget {
   const FaceCheckScreen({super.key});
 
@@ -21,26 +18,115 @@ class FaceCheckScreen extends StatefulWidget {
 
 class _FaceCheckScreenState extends State<FaceCheckScreen> {
   _Scan _scan = _Scan.ready;
+
+  CameraController? _cameraController;
   Uint8List? _photo;
 
-  void _set(_Scan scan) => setState(() => _scan = scan);
+  bool _initializing = true;
+  String? _cameraError;
 
-  Future<void> _startScan() async {
-    _set(_Scan.scanning);
-    final photo = await takePhoto(context, selfie: true);
-    if (!mounted) return;
-    setState(() {
-      _photo = photo;
-      if (photo == null) {
-        _scan = _Scan.ready; // camera was cancelled
-      } else {
-        _scan = _Scan.captured;
+  @override
+  void initState() {
+    super.initState();
+    _initializeCamera();
+  }
+
+  Future<void> _initializeCamera() async {
+    if (mounted) {
+      setState(() {
+        _initializing = true;
+        _cameraError = null;
+      });
+    }
+
+    try {
+      final cameras = await availableCameras();
+
+      if (cameras.isEmpty) {
+        throw Exception('No camera was found on this device.');
       }
+
+      final camera = cameras.firstWhere(
+        (camera) => camera.lensDirection == CameraLensDirection.front,
+        orElse: () => cameras.first,
+      );
+
+      final controller = CameraController(
+        camera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+
+      _cameraController = controller;
+
+      await controller.initialize();
+
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      setState(() {
+        _initializing = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _initializing = false;
+        _cameraError = 'Unable to access the camera: $e';
+      });
+    }
+  }
+
+  Future<void> _capturePhoto() async {
+    final controller = _cameraController;
+
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.isTakingPicture) {
+      return;
+    }
+
+    setState(() {
+      _scan = _Scan.scanning;
     });
+
+    try {
+      final XFile image = await controller.takePicture();
+      final bytes = await image.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _photo = bytes;
+        _scan = _Scan.captured;
+      });
+
+      await controller.dispose();
+      _cameraController = null;
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _scan = _Scan.ready;
+        _cameraError = 'Could not capture the photo: $e';
+      });
+    }
+  }
+
+  Future<void> _retakePhoto() async {
+    setState(() {
+      _photo = null;
+      _scan = _Scan.ready;
+    });
+
+    await _initializeCamera();
   }
 
   void _openApp() {
-    // Removes the login screens, so "back" doesn't return to them.
+    // Demo navigation only. Production access must be gated
+    // by backend face verification.
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MainShell()),
       (route) => false,
@@ -48,34 +134,34 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
   }
 
   @override
+  void dispose() {
+    _cameraController?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Everything that depends on the scan state, in one place.
-    final (title, message, color) = switch (_scan) {
-      _Scan.ready => (
-        'Look at the camera',
+    final captured = _scan == _Scan.captured;
+
+    final Color borderColor = captured
+        ? AppColors.approved
+        : AppColors.cardBorder;
+
+    final String title = switch (_scan) {
+      _Scan.ready => 'Look at the camera',
+      _Scan.scanning => 'Capturing...',
+      _Scan.captured => 'Selfie captured',
+    };
+
+    final String message = switch (_scan) {
+      _Scan.ready =>
         'Keep your face inside the circle, in good light. '
             'Remove mask, cap or sunglasses.',
-        AppColors.cardBorder,
-      ),
-      _Scan.scanning => (
-        'Capturing…',
-        'Taking a demo selfie. No biometric check is running.',
-        AppColors.primaryLight,
-      ),
-      _Scan.captured => (
-        'Demo capture received',
-        'Camera capture succeeded. Face matching and liveness are not performed in this demo.',
-        AppColors.approved,
-      ),
+      _Scan.scanning => 'Please wait while your selfie is captured.',
+      _Scan.captured =>
+        'Camera capture succeeded. Face matching and liveness '
+            'are not performed in this demo.',
     };
-
-    final (buttonText, onPressed) = switch (_scan) {
-      _Scan.ready => ('Capture demo selfie', _startScan),
-      _Scan.scanning => ('Please wait', null), // null = disabled button
-      _Scan.captured => ('Continue demo', _openApp),
-    };
-
-    final captured = _scan == _Scan.captured;
 
     return Scaffold(
       appBar: AppBar(
@@ -85,7 +171,10 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
             padding: EdgeInsets.only(right: 16),
             child: Text(
               'Step 2 of 2',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -95,37 +184,65 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
         children: [
           Center(
             child: Container(
-              width: 220,
-              height: 220,
+              width: 260,
+              height: 260,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppColors.card,
-                border: Border.all(color: color, width: 5),
+                border: Border.all(
+                  color: borderColor,
+                  width: 5,
+                ),
               ),
-              child: _photo == null
-                  ? CustomPaint(painter: _FacePainter())
-                  : ClipOval(child: Image.memory(_photo!, fit: BoxFit.cover)),
+              clipBehavior: Clip.antiAlias,
+              child: _buildCameraPreview(),
             ),
           ),
+
           const SizedBox(height: 20),
+
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
           ),
+
           const SizedBox(height: 6),
+
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+            ),
           ),
+
+          if (_cameraError != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              _cameraError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.correction,
+                fontSize: 13,
+              ),
+            ),
+          ],
+
           const SizedBox(height: 20),
+
           Card(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
               child: Column(
                 children: [
-                  _CheckRow('Camera capture', captured ? true : null),
+                  _CheckRow('Camera capture', captured),
                   _CheckRow('Face match (not performed)', null),
                   _CheckRow('Liveness (not performed)', null),
                 ],
@@ -141,12 +258,46 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
             mainAxisSize: MainAxisSize.min,
             spacing: 10,
             children: [
-              FilledButton(onPressed: onPressed, child: Text(buttonText)),
+              if (captured)
+                FilledButton(
+                  onPressed: _retakePhoto,
+                  child: const Text('Retake selfie'),
+                )
+              else if (_cameraError != null)
+                FilledButton(
+                  onPressed: _initializeCamera,
+                  child: const Text('Retry camera'),
+                )
+              else
+                FilledButton(
+                  onPressed: _initializing ||
+                          _scan == _Scan.scanning
+                      ? null
+                      : _capturePhoto,
+                  child: Text(
+                    _initializing
+                        ? 'Starting camera...'
+                        : _scan == _Scan.scanning
+                            ? 'Please wait...'
+                            : 'Capture selfie',
+                  ),
+                ),
+
+              if (captured)
+                FilledButton(
+                  onPressed: _openApp,
+                  child: const Text('Continue demo'),
+                ),
+
               const Text(
-                'Demo only: this selfie is not saved or used for biometric '
-                'verification. Do not use this screen as production authentication.',
+                'Demo only: the selfie is not saved or used for '
+                'biometric verification. Face matching and liveness '
+                'must be integrated before production use.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
@@ -154,9 +305,42 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
       ),
     );
   }
+
+  Widget _buildCameraPreview() {
+    if (_photo != null) {
+      return Image.memory(
+        _photo!,
+        fit: BoxFit.cover,
+        width: 260,
+        height: 260,
+      );
+    }
+
+    if (_initializing) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    final controller = _cameraController;
+
+    if (_cameraError != null ||
+        controller == null ||
+        !controller.value.isInitialized) {
+      return const Center(
+        child: Icon(
+          Icons.camera_alt_outlined,
+          size: 65,
+          color: AppColors.textSecondary,
+        ),
+      );
+    }
+
+    return CameraPreview(controller);
+  }
 }
 
-/// One line of the checklist. passed: null = pending, true / false = result.
+/// One line of the verification checklist.
 class _CheckRow extends StatelessWidget {
   const _CheckRow(this.label, this.passed);
 
@@ -167,13 +351,22 @@ class _CheckRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, text, color) = switch (passed) {
       null => (
-        Icons.radio_button_unchecked,
-        'Not run',
-        AppColors.textSecondary,
-      ),
-      true => (Icons.check_circle_outline, 'Passed', AppColors.approved),
-      false => (Icons.cancel_outlined, 'Failed', AppColors.correction),
+          Icons.radio_button_unchecked,
+          'Not run',
+          AppColors.textSecondary,
+        ),
+      true => (
+          Icons.check_circle_outline,
+          'Passed',
+          AppColors.approved,
+        ),
+      false => (
+          Icons.cancel_outlined,
+          'Failed',
+          AppColors.correction,
+        ),
     };
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -181,38 +374,15 @@ class _CheckRow extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: color),
           Expanded(child: Text(label)),
-          Text(text, style: TextStyle(color: color, fontSize: 12)),
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+            ),
+          ),
         ],
       ),
     );
   }
-}
-
-/// The simple face outline inside the circle.
-class _FacePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..color = AppColors.textSecondary
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    final c = size.center(Offset.zero);
-
-    canvas.drawOval(Rect.fromCenter(center: c, width: 78, height: 102), pen);
-    canvas.drawCircle(c + const Offset(-16, -10), 2, pen); // eyes
-    canvas.drawCircle(c + const Offset(16, -10), 2, pen);
-    canvas.drawLine(c + const Offset(0, -4), c + const Offset(0, 10), pen);
-    // Smile: part of an oval, from angle 0.4 sweeping 2.3 radians
-    canvas.drawArc(
-      Rect.fromCenter(center: c + const Offset(0, 16), width: 28, height: 20),
-      0.4,
-      2.3,
-      false,
-      pen,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_FacePainter oldDelegate) => false;
 }

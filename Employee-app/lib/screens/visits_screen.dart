@@ -1,17 +1,14 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/visit.dart';
 import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
-import '../utils/formatters.dart';
 import '../widgets/pills.dart';
 import '../widgets/status_chip.dart';
 import 'new_visit_screen.dart';
 import 'visit_detail_screen.dart';
 
-/// Visits tab (PDF page 4): filter chips + list of visit cards + "New visit".
-///
-/// StatefulWidget because it remembers which filter chip is selected.
 class VisitsScreen extends StatefulWidget {
   const VisitsScreen({super.key});
 
@@ -20,10 +17,8 @@ class VisitsScreen extends StatefulWidget {
 }
 
 class _VisitsScreenState extends State<VisitsScreen> {
-  /// The selected filter. null means "All".
   VisitStatus? _filter;
 
-  /// The chips shown at the top, in order. (null = "All")
   static const _filters = <VisitStatus?>[
     null,
     VisitStatus.pending,
@@ -31,77 +26,71 @@ class _VisitsScreenState extends State<VisitsScreen> {
     VisitStatus.correction,
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    VisitStore.instance.loadVisits();
+  }
+
   void _openVisit(Visit visit) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => VisitDetailScreen(visitId: visit.id)),
+      MaterialPageRoute(
+        builder: (_) => VisitDetailScreen(visitId: visit.id),
+      ),
     );
   }
 
   void _newVisit() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const NewVisitScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const NewVisitScreen(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild whenever the shared visit list changes (new / edited visit).
-    return ValueListenableBuilder<List<Visit>>(
-      valueListenable: VisitStore.instance.visits,
-      builder: (context, allVisits, _) => _buildPage(allVisits),
+    final store = VisitStore.instance;
+
+    return AnimatedBuilder(
+      animation: store,
+      builder: (context, _) {
+        return ValueListenableBuilder<List<Visit>>(
+          valueListenable: store.visits,
+          builder: (context, allVisits, _) {
+            return _buildPage(allVisits, store);
+          },
+        );
+      },
     );
   }
 
-  Widget _buildPage(List<Visit> allVisits) {
-    // Recalculated on every build: when _filter changes, setState()
-    // triggers build() again and this list updates automatically.
+  Widget _buildPage(List<Visit> allVisits, VisitStore store) {
     final visits = _filter == null
         ? allVisits
-        : allVisits.where((v) => v.status == _filter).toList();
+        : allVisits.where((visit) => visit.status == _filter).toList();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text(
           'Field visits',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        // "bottom" of an AppBar is a good place for a filter row
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(52),
           child: _FilterBar(
             filters: _filters,
             selected: _filter,
-            onSelected: (f) => setState(() => _filter = f),
+            onSelected: (filter) {
+              setState(() => _filter = filter);
+            },
           ),
         ),
       ),
-
-      // ListView.builder only builds the cards that are visible on screen,
-      // so it stays fast even with hundreds of visits.
-      body: visits.isEmpty
-          ? const Center(
-              child: Text(
-                'No visits here',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            )
-          : ListView.builder(
-              // extra bottom padding so the last card isn't hidden by the button
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              itemCount: visits.length + 1, // +1 for the "THIS WEEK" header
-              itemBuilder: (context, index) {
-                if (index == 0) return const _SectionHeader('THIS WEEK');
-                final visit = visits[index - 1];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _VisitCard(
-                    visit: visit,
-                    onTap: () => _openVisit(visit),
-                  ),
-                );
-              },
-            ),
-
-      // The orange "+ New visit" button floating above the list
+      body: _buildBody(visits, store),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _newVisit,
         backgroundColor: AppColors.accent,
@@ -111,6 +100,94 @@ class _VisitsScreenState extends State<VisitsScreen> {
           'New visit',
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
+      ),
+    );
+  }
+
+  Widget _buildBody(List<Visit> visits, VisitStore store) {
+    if (store.isLoading && visits.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    if (store.error != null && visits.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.cloud_off,
+                size: 42,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Unable to load visits',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                store.error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  store.loadVisits(forceRefresh: true);
+                },
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (visits.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: () => store.loadVisits(forceRefresh: true),
+        child: ListView(
+          children: const [
+            SizedBox(height: 180),
+            Center(
+              child: Text(
+                'No visits here',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => store.loadVisits(forceRefresh: true),
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        itemCount: visits.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return const _SectionHeader('YOUR VISITS');
+          }
+
+          final visit = visits[index - 1];
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _VisitCard(
+              visit: visit,
+              onTap: () => _openVisit(visit),
+            ),
+          );
+        },
       ),
     );
   }
@@ -129,19 +206,18 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Horizontal scrolling row, so it still works on narrow phones.
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Row(
         children: [
-          for (final f in filters)
+          for (final filter in filters)
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilterPill(
-                label: f?.label ?? 'All', // "??" = use 'All' when f is null
-                selected: f == selected,
-                onTap: () => onSelected(f),
+                label: filter?.label ?? 'All',
+                selected: filter == selected,
+                onTap: () => onSelected(filter),
               ),
             ),
         ],
@@ -158,7 +234,10 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8, top: 4),
+      padding: const EdgeInsets.only(
+        bottom: 8,
+        top: 4,
+      ),
       child: Text(
         text,
         style: const TextStyle(
@@ -173,33 +252,35 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _VisitCard extends StatelessWidget {
-  const _VisitCard({required this.visit, required this.onTap});
+  const _VisitCard({
+    required this.visit,
+    required this.onTap,
+  });
 
   final Visit visit;
   final VoidCallback onTap;
 
-  /// Third part of the grey line, e.g. "2 photos", "Order ₹18,400",
-  /// "Follow-up", or the rejection reason.
   String get _detail {
-    if (visit.status == VisitStatus.rejected && visit.teamLeadComment != null) {
+    if (visit.status == VisitStatus.rejected &&
+        visit.teamLeadComment != null &&
+        visit.teamLeadComment!.isNotEmpty) {
       return visit.teamLeadComment!;
     }
-    // Approved visits show the business result; others show the evidence.
-    if (visit.status == VisitStatus.approved) {
-      return visit.orderValue != null
-          ? 'Order ${formatRupees(visit.orderValue!)}'
-          : visit.purpose;
+
+    if (visit.notes.isNotEmpty) {
+      return visit.notes;
     }
-    return '${visit.photoCount} photo${visit.photoCount == 1 ? '' : 's'}';
+
+    return visit.purpose;
   }
 
   @override
   Widget build(BuildContext context) {
-    // Rejected cards don't show the outlet type, matching the design.
     final parts = [
       visit.timeLabel,
-      if (visit.status != VisitStatus.rejected) visit.outletType,
-      _detail,
+      visit.outletType,
+      if (visit.purpose.isNotEmpty) visit.purpose,
+      if (_detail.isNotEmpty && _detail != visit.purpose) _detail,
     ];
 
     return Card(
@@ -216,8 +297,10 @@ class _VisitCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       visit.title,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                      overflow: TextOverflow.ellipsis, // "..." if too long
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),

@@ -1,8 +1,10 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/attendance.dart';
 import '../models/visit.dart';
 import '../services/attendance_store.dart';
+import '../services/employee_profile_store.dart';
 import '../services/mock_data.dart';
 import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
@@ -12,23 +14,9 @@ import 'new_visit_screen.dart';
 import 'salary_screen.dart';
 import 'visit_detail_screen.dart';
 
-/// Home tab (PDF page 2).
-///
-/// Layout from top to bottom:
-///   1. Blue header  – greeting, name, team lead, avatar
-///   2. Check-in card – overlaps the blue header
-///   3. Two stat cards – visits today, monthly target
-///   4. Four quick-action buttons
-///   5. "Needs your attention" list
-///
-/// Check-in and visit data live in shared stores, so this screen only
-/// listens to them. (It is a StatefulWidget so that the helper methods
-/// below can use `context` directly.)
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onOpenTab});
 
-  /// Lets Home ask the shell to switch tabs (e.g. "My visits" -> Visits tab).
-  /// Passing a function down like this is called a "callback".
   final ValueChanged<int> onOpenTab;
 
   @override
@@ -36,6 +24,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final EmployeeProfileStore _profileStore =
+      EmployeeProfileStore.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileStore.loadProfile();
+  }
+
   void _showAttendanceUnavailable(String action) {
     showDialog<void>(
       context: context,
@@ -61,43 +58,46 @@ class _HomeScreenState extends State<HomeScreen> {
   void _checkOut() => _showAttendanceUnavailable('Check-out');
 
   void _openSalary() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const SalaryScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SalaryScreen()),
+    );
   }
 
   void _newVisit() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const NewVisitScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NewVisitScreen()),
+    );
   }
 
   void _openVisit(Visit visit) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => VisitDetailScreen(visitId: visit.id)),
+      MaterialPageRoute(
+        builder: (_) => VisitDetailScreen(visitId: visit.id),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild when visits change, so a resubmitted visit leaves the
-    // "Needs your attention" list right away.
-    return ValueListenableBuilder<List<Visit>>(
-      valueListenable: VisitStore.instance.visits,
-      builder: (context, visits, _) => _buildPage(visits),
+    return AnimatedBuilder(
+      animation: _profileStore,
+      builder: (context, _) {
+        return ValueListenableBuilder<List<Visit>>(
+          valueListenable: VisitStore.instance.visits,
+          builder: (context, visits, _) => _buildPage(visits),
+        );
+      },
     );
   }
 
   Widget _buildPage(List<Visit> visits) {
-    // Only visits the Team Lead sent back for correction need attention.
     final attention = visits.where((v) => v.needsAttention).toList();
 
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        // ---- 1 + 2: blue header with the check-in card on top of it ----
         Stack(
           children: [
-            // Blue background, only 170 px tall, so the card below
-            // sticks out of it (the overlapping look from the design).
             Container(height: 170, color: AppColors.primary),
             SafeArea(
               bottom: false,
@@ -105,12 +105,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Column(
                   children: [
-                    const _GreetingHeader(),
+                    _GreetingHeader(
+                      profileStore: _profileStore,
+                      onRetry: () =>
+                          _profileStore.loadProfile(forceRefresh: true),
+                    ),
                     const SizedBox(height: 20),
                     ValueListenableBuilder<AttendanceDay?>(
                       valueListenable: AttendanceStore.instance.today,
                       builder: (context, today, _) => _CheckInCard(
                         today: today,
+                        shiftStart: _profileStore.shiftStart,
+                        shiftEnd: _profileStore.shiftEnd,
                         onCheckIn: _checkIn,
                         onCheckOut: _checkOut,
                       ),
@@ -121,19 +127,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ---- 3: stat cards side by side ----
-              // IntrinsicHeight + stretch = both cards get the same height
               const IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Expanded = "take an equal share of the row's width"
                     Expanded(child: _VisitsTodayCard()),
                     SizedBox(width: 12),
                     Expanded(child: _MonthlyTargetCard()),
@@ -141,8 +143,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-
-              // ---- 4: quick actions ----
               Row(
                 children: [
                   _QuickAction(
@@ -153,12 +153,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   _QuickAction(
                     icon: Icons.list_alt,
                     label: 'My visits',
-                    onTap: () => widget.onOpenTab(1), // Visits tab
+                    onTap: () => widget.onOpenTab(1),
                   ),
                   _QuickAction(
                     icon: Icons.track_changes,
                     label: 'Targets',
-                    onTap: () => widget.onOpenTab(3), // Performance tab
+                    onTap: () => widget.onOpenTab(3),
                   ),
                   _QuickAction(
                     icon: Icons.receipt_long,
@@ -168,12 +168,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-
-              // ---- 5: needs your attention ----
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Expanded so a long title wraps instead of overflowing
                   const Expanded(
                     child: Text(
                       'Needs your attention',
@@ -196,11 +193,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(color: AppColors.textSecondary),
                 )
               else
-                // "..." spreads a list of widgets into this children list
                 ...attention.map(
                   (v) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: _AttentionCard(visit: v, onTap: () => _openVisit(v)),
+                    child: _AttentionCard(
+                      visit: v,
+                      onTap: () => _openVisit(v),
+                    ),
                   ),
                 ),
             ],
@@ -211,14 +210,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// ======================================================================
-// Small private widgets used only by this screen.
-// The "_" at the start of a name makes it private to this file.
-// Splitting a big build() into small widgets keeps code readable.
-// ======================================================================
-
 class _GreetingHeader extends StatelessWidget {
-  const _GreetingHeader();
+  const _GreetingHeader({
+    required this.profileStore,
+    required this.onRetry,
+  });
+
+  final EmployeeProfileStore profileStore;
+  final VoidCallback onRetry;
 
   String _greeting() {
     final hour = DateTime.now().hour;
@@ -227,30 +226,83 @@ class _GreetingHeader extends StatelessWidget {
     return 'Good evening';
   }
 
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (name.trim().isEmpty) return 'E';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    const employee = MockData.employee;
+    final name = profileStore.fullName;
+    final teamLead = profileStore.teamLeadName;
+    final territory = profileStore.territory;
+
     return Row(
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_greeting(), style: const TextStyle(color: Colors.white70)),
+              Text(
+                _greeting(),
+                style: const TextStyle(color: Colors.white70),
+              ),
               const SizedBox(height: 2),
               Text(
-                employee.name,
+                profileStore.isLoading && !profileStore.hasProfile
+                    ? 'Loading profile...'
+                    : name,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 2),
               Text(
-                'Team Lead: ${employee.teamLead} · ${employee.territory}',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                [
+                  if (teamLead.isNotEmpty) 'Team Lead: $teamLead',
+                  if (territory.isNotEmpty) territory,
+                ].join(' · ').isEmpty
+                    ? 'Employee profile'
+                    : [
+                        if (teamLead.isNotEmpty) 'Team Lead: $teamLead',
+                        if (territory.isNotEmpty) territory,
+                      ].join(' · '),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
+              if (profileStore.error != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Profile could not be loaded.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onRetry,
+                      child: const Text(
+                        'Retry',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -258,7 +310,7 @@ class _GreetingHeader extends StatelessWidget {
           radius: 22,
           backgroundColor: AppColors.background,
           child: Text(
-            employee.initials,
+            _initials(name),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,
@@ -273,39 +325,51 @@ class _GreetingHeader extends StatelessWidget {
 class _CheckInCard extends StatelessWidget {
   const _CheckInCard({
     required this.today,
+    required this.shiftStart,
+    required this.shiftEnd,
     required this.onCheckIn,
     required this.onCheckOut,
   });
 
-  final AttendanceDay? today; // null = not checked in yet
+  final AttendanceDay? today;
+  final String shiftStart;
+  final String shiftEnd;
   final VoidCallback onCheckIn;
   final VoidCallback onCheckOut;
 
   @override
   Widget build(BuildContext context) {
-    const employee = MockData.employee;
     final checkIn = today?.checkIn;
     final checkOut = today?.checkOut;
 
-    // Three situations: not checked in, working, finished for the day.
+    final shift = shiftStart.isNotEmpty && shiftEnd.isNotEmpty
+        ? 'Shift $shiftStart – $shiftEnd'
+        : 'Shift timings unavailable';
+
     final (chip, message) = switch ((checkIn, checkOut)) {
       (null, _) => (
-        const StatusChip(label: 'Not checked in', color: AppColors.pending),
-        'Shift ${employee.shiftStart} – ${employee.shiftEnd} · '
-            'Attendance is blocked until live face verification is configured',
-      ),
-      (final start?, null) => (
-        StatusChip(
-          label: 'Checked in ${formatTime(start)}',
-          color: AppColors.approved,
+          const StatusChip(
+            label: 'Not checked in',
+            color: AppColors.pending,
+          ),
+          '$shift · Attendance is blocked until live face verification '
+              'is configured',
         ),
-        'Location: ${today?.geo?.place ?? 'not recorded'}',
-      ),
+      (final start?, null) => (
+          StatusChip(
+            label: 'Checked in ${formatTime(start)}',
+            color: AppColors.approved,
+          ),
+          'Location: ${today?.geo?.place ?? 'not recorded'}',
+        ),
       (final start?, final end?) => (
-        const StatusChip(label: 'Checked out', color: AppColors.textSecondary),
-        '${formatTime(start)} – ${formatTime(end)} · '
-            '${formatDuration(end.difference(start))} worked',
-      ),
+          const StatusChip(
+            label: 'Checked out',
+            color: AppColors.textSecondary,
+          ),
+          '${formatTime(start)} – ${formatTime(end)} · '
+              '${formatDuration(end.difference(start))} worked',
+        ),
     };
 
     return Card(
@@ -333,7 +397,6 @@ class _CheckInCard extends StatelessWidget {
                 fontSize: 13,
               ),
             ),
-            // No button once the day is finished.
             if (checkOut == null) ...[
               const SizedBox(height: 16),
               FilledButton(
@@ -356,12 +419,14 @@ class _VisitsTodayCard extends StatelessWidget {
     return _StatCard(
       title: 'Visits today',
       child: Text.rich(
-        // Text.rich lets one line have different styles ("3" big, "/ 6" small)
         TextSpan(
           children: [
             TextSpan(
               text: '${MockData.visitsDoneToday} ',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             TextSpan(
               text: '/ ${MockData.visitsPlannedToday} planned',
@@ -380,6 +445,7 @@ class _MonthlyTargetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final percent = MockData.salesTarget.progress;
+
     return _StatCard(
       title: 'Monthly target',
       child: Column(
@@ -387,7 +453,10 @@ class _MonthlyTargetCard extends StatelessWidget {
         children: [
           Text(
             '${(percent * 100).round()}%',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 8),
           ClipRRect(
@@ -405,7 +474,6 @@ class _MonthlyTargetCard extends StatelessWidget {
   }
 }
 
-/// Shared frame for the two stat cards: a small grey title + any content.
 class _StatCard extends StatelessWidget {
   const _StatCard({required this.title, required this.child});
 
@@ -453,7 +521,6 @@ class _QuickAction extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Card(
-          // InkWell adds the tap ripple effect
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: onTap,
@@ -475,7 +542,10 @@ class _QuickAction extends StatelessWidget {
 }
 
 class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({required this.visit, required this.onTap});
+  const _AttentionCard({
+    required this.visit,
+    required this.onTap,
+  });
 
   final Visit visit;
   final VoidCallback onTap;

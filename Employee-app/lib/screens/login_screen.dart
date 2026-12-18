@@ -1,11 +1,12 @@
+
 import 'package:material_ui/material_ui.dart';
 
-import '../services/mock_data.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/coming_soon.dart';
 import 'face_check_screen.dart';
 
-/// Sign in, step 1 of 2 (PDF page 1). Step 2 is the face check.
+/// Sign in, step 1 of 2. Step 2 is the face-check screen.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -15,8 +16,10 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _idCtrl = TextEditingController(text: MockData.employee.employeeId);
+  final _idCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -25,24 +28,63 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _continue() {
-    if (!_formKey.currentState!.validate()) return;
+  /// Authenticate the employee using the FastAPI backend.
+  Future<void> _continue() async {
+    if (!_formKey.currentState!.validate() || _isLoading) {
+      return;
+    }
 
-    // TODO: send the ID and password to the backend, and continue only if
-    // it says they are correct. The prototype accepts ANY password.
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const FaceCheckScreen()));
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await ApiService.instance.loginEmployee(
+        identifier: _idCtrl.text.trim(),
+        password: _passwordCtrl.text,
+      );
+
+      if (!mounted) return;
+
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const FaceCheckScreen(),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to connect to server: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
-  String? _required(String? value) =>
-      (value == null || value.trim().isEmpty) ? 'Required' : null;
+  String? _required(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Required';
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.primary,
-      // Slivers are scrollable pieces. SliverFillRemaining stretches the dark
-      // panel to the bottom, but the page still scrolls on small phones.
       body: CustomScrollView(
         slivers: [
           const SliverToBoxAdapter(child: _Header()),
@@ -52,7 +94,9 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.all(24),
               decoration: const BoxDecoration(
                 color: AppColors.card,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
               ),
               child: Form(
                 key: _formKey,
@@ -61,34 +105,63 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const _Steps(),
                     const SizedBox(height: 16),
+
                     const Text('Employee ID or mobile'),
                     const SizedBox(height: 6),
-                    TextFormField(controller: _idCtrl, validator: _required),
+
+                    TextFormField(
+                      controller: _idCtrl,
+                      validator: _required,
+                      enabled: !_isLoading,
+                      textInputAction: TextInputAction.next,
+                    ),
+
                     const SizedBox(height: 14),
+
                     const Text('Password'),
                     const SizedBox(height: 6),
+
                     TextFormField(
                       controller: _passwordCtrl,
-                      obscureText: true, // shows dots instead of letters
+                      obscureText: true,
                       validator: _required,
-                      onFieldSubmitted: (_) => _continue(), // Enter key
+                      enabled: !_isLoading,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _continue(),
                     ),
+
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () =>
-                            showComingSoon(context, 'Password reset'),
+                        onPressed: _isLoading
+                            ? null
+                            : () => showComingSoon(
+                                  context,
+                                  'Password reset',
+                                ),
                         child: const Text('Forgot password?'),
                       ),
                     ),
+
                     FilledButton(
-                      onPressed: _continue,
-                      child: const Text('Continue to face check'),
+                      onPressed: _isLoading ? null : _continue,
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text('Continue to face check'),
                     ),
+
                     const SizedBox(height: 14),
                     const _Notice(),
-                    const Spacer(), // pushes the version text to the bottom
+
+                    const Spacer(),
                     const SizedBox(height: 16),
+
                     const Text(
                       'v1.0 · Market Executive / BDE',
                       textAlign: TextAlign.center,
@@ -135,7 +208,10 @@ class _Header extends StatelessWidget {
             ),
             const Text(
               'FieldForce',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const Text(
               'Sign in to log attendance, field visits and track your targets.',
@@ -153,18 +229,31 @@ class _Steps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget number(String n, Color color) => CircleAvatar(
-      radius: 12,
-      backgroundColor: color,
-      child: Text(n, style: const TextStyle(color: Colors.white, fontSize: 12)),
-    );
+    Widget number(String n, Color color) {
+      return CircleAvatar(
+        radius: 12,
+        backgroundColor: color,
+        child: Text(
+          n,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+          ),
+        ),
+      );
+    }
 
     return Row(
       spacing: 8,
       children: [
         number('1', AppColors.primary),
-        const Text('Password', style: TextStyle(fontWeight: FontWeight.w600)),
-        const Expanded(child: Divider(color: AppColors.cardBorder)),
+        const Text(
+          'Password',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const Expanded(
+          child: Divider(color: AppColors.cardBorder),
+        ),
         number('2', AppColors.cardBorder),
         const Text(
           'Face check',
@@ -190,13 +279,21 @@ class _Notice extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 10,
         children: [
-          Icon(Icons.error_outline, size: 18, color: AppColors.textSecondary),
+          Icon(
+            Icons.error_outline,
+            size: 18,
+            color: AppColors.textSecondary,
+          ),
           Expanded(
             child: Text(
-              'Only the registered employee can sign in: a live face check '
-              'matches you to the photo enrolled by HR. Location is shared '
-              'only while you are checked in.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              'After signing in, complete the face-check step. '
+              'Live face matching and liveness verification are not '
+              'yet enabled in this build. Location is shared only '
+              'while you are checked in.',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
