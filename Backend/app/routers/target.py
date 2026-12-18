@@ -5,11 +5,9 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.schemas.target import TargetCreate, TargetUpdate, TargetResponse, TargetProgressResponse
 from app.core.dependencies import get_db, require_roles
 from app.models.target import Target
 from app.models.user import User
-from app.models.employee import EmployeeProfile
 from app.models.team import Team
 from app.models.visit import FieldVisit
 from app.models.employee import EmployeeProfile
@@ -43,7 +41,8 @@ def month_bounds(month: str):
 
 def get_employee(db: Session, user_id: int):
     return db.query(EmployeeProfile).filter(
-        EmployeeProfile.user_id == user_id
+        EmployeeProfile.user_id == user_id,
+        EmployeeProfile.is_active.is_(True),
     ).first()
 
 
@@ -154,8 +153,11 @@ def calculate_progress(db: Session, target: Target):
     else:
         employee_user_ids = db.query(
             EmployeeProfile.user_id
-        ).filter(
-            EmployeeProfile.team_id == target.team_id
+        ).join(User, User.id == EmployeeProfile.user_id).filter(
+            EmployeeProfile.team_id == target.team_id,
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
 
         query = query.filter(
@@ -337,8 +339,13 @@ def team_targets(
             detail="Team not found"
         )
 
-    employee_ids = db.query(EmployeeProfile.id).filter(
-        EmployeeProfile.team_id == team.id
+    employee_ids = db.query(EmployeeProfile.id).join(
+        User, User.id == EmployeeProfile.user_id
+    ).filter(
+        EmployeeProfile.team_id == team.id,
+        EmployeeProfile.is_active.is_(True),
+        User.is_active.is_(True),
+        User.role == "employee",
     )
 
     query = db.query(Target).filter(
