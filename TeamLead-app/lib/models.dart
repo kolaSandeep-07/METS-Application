@@ -89,7 +89,7 @@ class Visit {
   final List<Evidence> photos;
   VisitDecision? decision;
   VisitStatus get status => decision?.status ?? VisitStatus.pending;
-  String get fullOutlet => area.isEmpty ? outlet : '$outlet, $area';
+  String get fullOutlet => outlet;
   bool get needsAttention => mismatch && status == VisitStatus.pending;
 }
 
