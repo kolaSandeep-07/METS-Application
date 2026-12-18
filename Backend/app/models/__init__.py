@@ -7,3 +7,4 @@ from app.models.customer import Customer
 from app.models.retailer import Retailer
 from app.models.visit import FieldVisit
 from app.models.evidence import VisitEvidence
+from app.models.approval import VisitApprovalHistory

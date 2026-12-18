@@ -10,6 +10,7 @@ import app.models.customer
 import app.models.retailer
 import app.models.visit
 import app.models.evidence
+import app.models.approval
 
 Base.metadata.create_all(bind=engine)
 

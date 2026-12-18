@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, require_roles
+from app.models.approval import VisitApprovalHistory
 from app.models.employee import EmployeeProfile
 from app.models.team import Team
 from app.models.user import User
@@ -134,11 +135,13 @@ def submit_visit(
     visit = find_visit(visit_id, db, user)
     if visit.status not in EDITABLE:
         raise HTTPException(status_code=409, detail=f"Visit is already {visit.status}")
+    action = "resubmitted" if visit.status == "rejected" else "submitted"
     visit.status = "submitted"
     visit.submitted_at = datetime.now(timezone.utc)
     visit.reviewed_by = None
     visit.reviewed_at = None
     visit.rejection_reason = None
+    db.add(VisitApprovalHistory(visit_id=visit.id, action=action, actor_user_id=user.id))
     db.commit()
     db.refresh(visit)
     return visit
