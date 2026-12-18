@@ -168,7 +168,7 @@ class _CheckRow extends StatelessWidget {
     final (icon, text, color) = switch (passed) {
       null => (
         Icons.radio_button_unchecked,
-        'Pending',
+        'Not run',
         AppColors.textSecondary,
       ),
       true => (Icons.check_circle_outline, 'Passed', AppColors.approved),
