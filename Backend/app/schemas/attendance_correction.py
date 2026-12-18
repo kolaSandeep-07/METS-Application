@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class AttendanceCorrectionCreate(BaseModel):
@@ -10,6 +10,13 @@ class AttendanceCorrectionCreate(BaseModel):
     proposed_check_in: Optional[datetime] = None
     proposed_check_out: Optional[datetime] = None
     reason: str = Field(min_length=5, max_length=1000)
+
+    @field_validator("proposed_check_in", "proposed_check_out")
+    @classmethod
+    def require_timezone(cls, value):
+        if value is not None and value.tzinfo is None:
+            raise ValueError("Timestamp must include a timezone offset")
+        return value
 
     @model_validator(mode="after")
     def validate_change(self):
