@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from app.models.user import User
 from app.models.employee import EmployeeProfile
 from app.models.team import Team
 from app.models.gps_tracking import TrackingSession, GPSLocation
+from app.models.attendance import Attendance
 
 from app.schemas.gps_tracking import (
     GPSLocationRequest,
@@ -41,6 +43,27 @@ def get_employee(db: Session, user_id: int):
         )
 
     return employee
+
+
+def require_active_attendance(db: Session, employee_id: int):
+    """GPS collection is allowed only during an active attendance shift."""
+    work_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    attendance = (
+        db.query(Attendance)
+        .filter(
+            Attendance.employee_id == employee_id,
+            Attendance.attendance_date == work_date,
+            Attendance.check_in.isnot(None),
+            Attendance.check_out.is_(None),
+        )
+        .first()
+    )
+    if not attendance:
+        raise HTTPException(
+            status_code=409,
+            detail="Active attendance is required before GPS tracking can start or continue.",
+        )
+    return attendance
 
 
 def get_visible_employee(
@@ -99,6 +122,7 @@ def start_tracking(
     current_user: User = Depends(require_roles("employee")),
 ):
     employee = get_employee(db, current_user.id)
+    require_active_attendance(db, employee.id)
 
     active_session = (
         db.query(TrackingSession)
@@ -137,6 +161,7 @@ def update_location(
     current_user: User = Depends(require_roles("employee")),
 ):
     employee = get_employee(db, current_user.id)
+    require_active_attendance(db, employee.id)
 
     active_session = (
         db.query(TrackingSession)
