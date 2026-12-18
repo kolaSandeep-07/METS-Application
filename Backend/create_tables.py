@@ -14,8 +14,8 @@ import app.models.approval
 import app.models.target
 import app.models.notification
 import app.models.face_enrollment
+import app.models.audit_log
 
 Base.metadata.create_all(bind=engine)
 
 print("All tables created successfully!")
-import app.models.audit_log
