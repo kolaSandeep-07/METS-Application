@@ -1,13 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/api_service.dart';
 import '../services/device_service.dart';
 import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
-import '../utils/formatters.dart';
 
 class NewVisitScreen extends StatefulWidget {
   const NewVisitScreen({super.key, this.editing});
@@ -20,7 +18,6 @@ class NewVisitScreen extends StatefulWidget {
 class _NewVisitScreenState extends State<NewVisitScreen> {
   final _formKey = GlobalKey<FormState>();
   final _notesController = TextEditingController();
-  final _orderController = TextEditingController();
 
   List<Map<String, dynamic>> _customers = [];
   List<Map<String, dynamic>> _retailers = [];
@@ -84,7 +81,6 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
   @override
   void dispose() {
     _notesController.dispose();
-    _orderController.dispose();
     super.dispose();
   }
 
@@ -270,13 +266,6 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
               onChanged: _saving ? null : (value) => setState(() => _purpose = value!),
             ),
             const SizedBox(height: 14),
-            const _FieldLabel('Order value (₹) — optional note'),
-            TextFormField(
-              controller: _orderController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(hintText: 'Enter order value if applicable'),
-            ),
             const SizedBox(height: 14),
             const _FieldLabel('Visit notes'),
             TextFormField(
