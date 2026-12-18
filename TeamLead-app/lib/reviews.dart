@@ -119,7 +119,7 @@ class ReviewList extends StatelessWidget {
                       ],
                       const SizedBox(height: 5),
                       Caption(
-                        '${visit.employee.name} · ${visit.start} · ${visit.photos.length} ${visit.photos.length == 1 ? 'photo' : 'photos'}',
+                        '${visit.employee.name} · ${visit.start} · ${visit.photos.length} evidence file(s)',
                       ),
                     ],
                   ),
@@ -236,14 +236,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               title('Timestamps', size: 14),
-              TextRow('Visit started', visit.start),
-              TextRow(
-                visit.photos.length == 1 ? 'Photo taken' : 'Photos taken',
-                visit.photos.length == 1
-                    ? visit.photos.first.time
-                    : '${visit.photos.first.time} – ${visit.photos.last.time}',
-                divider: true,
-              ),
+              TextRow('Date / time', visit.start),
               TextRow('Submitted', visit.submitted, divider: true),
             ],
           ),
@@ -261,7 +254,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         Note(
           visit.mismatch
               ? 'This visit is on hold until its location mismatch is resolved.'
-              : 'If approved, this visit counts towards eligible field visits and sales value.',
+              : 'Only approved visits contribute to backend-calculated visit targets where configured.',
           icon: Icons.info_outline,
         ),
       ],
