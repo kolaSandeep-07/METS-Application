@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api_service.dart';
+
 import 'auth.dart';
 import 'field_work.dart';
 import 'field_work_data.dart';
@@ -74,6 +76,7 @@ class _TeamLeadShellState extends State<TeamLeadShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.data.load();
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _fieldWork.setForeground(
       lifecycle == null || lifecycle == AppLifecycleState.resumed,
@@ -143,7 +146,9 @@ class _TeamLeadShellState extends State<TeamLeadShell>
           onReviews: () => _reviews(),
           onMap: _map,
           onTargets: () => _selectTab(_Tab.performance),
-          onPayroll: _openMonthly,
+          onPayroll: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
+          ),
           fieldWork: _fieldWork,
         ),
         _Tab.reviews => ReviewList(
@@ -175,10 +180,14 @@ class _TeamLeadShellState extends State<TeamLeadShell>
             context,
             EmployeeAttendanceDirectory(employees: data.employees),
           ),
-          onLogout: () => Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute<void>(builder: (_) => widget.login()),
-            (_) => false,
-          ),
+          onLogout: () async {
+            await TeamLeadApiService.instance.logout();
+            if (!mounted) return;
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute<void>(builder: (_) => widget.login()),
+              (_) => false,
+            );
+          },
         ),
       };
       return Scaffold(
