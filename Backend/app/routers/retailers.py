@@ -72,6 +72,7 @@ def create_retailer(
     db: Session = Depends(get_db),
     user: User = Depends(allowed_user)
 ):
+    visible_retailers(db, user)  # enforce active employee profile
     retailer = Retailer(**data.model_dump(), created_by=user.id)
     db.add(retailer)
     return save(db, retailer)
