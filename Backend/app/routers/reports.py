@@ -93,6 +93,11 @@ def employee_stats_query(db: Session, date_range: DateRange):
         )
         .join(User, User.id == EmployeeProfile.user_id)
         .outerjoin(Team, Team.id == EmployeeProfile.team_id)
+        .filter(
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .outerjoin(
             FieldVisit,
             and_(
@@ -113,8 +118,19 @@ def reports_dashboard_summary(
 ):
     row = db.execute(
         select(
-            select(func.count(EmployeeProfile.id)).scalar_subquery().label("total_employees"),
-            select(func.count(Team.id)).scalar_subquery().label("total_teams"),
+            select(func.count(EmployeeProfile.id))
+            .join(User, User.id == EmployeeProfile.user_id)
+            .where(
+                EmployeeProfile.is_active.is_(True),
+                User.is_active.is_(True),
+                User.role == "employee",
+            )
+            .scalar_subquery()
+            .label("total_employees"),
+            select(func.count(Team.id))
+            .where(Team.is_active.is_(True))
+            .scalar_subquery()
+            .label("total_teams"),
             select(func.count(FieldVisit.id))
             .where(
                 FieldVisit.status == "approved",
@@ -173,7 +189,7 @@ def team_performance(
     db: Session = Depends(get_db),
     user: User = Depends(admin_or_team_lead),
 ):
-    teams_query = db.query(Team)
+    teams_query = db.query(Team).filter(Team.is_active.is_(True))
     if user.role == "team_lead":
         teams_query = teams_query.filter(Team.team_lead_user_id == user.id)
     if team_id is not None:
