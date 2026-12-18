@@ -146,6 +146,7 @@ app.include_router(face_verification.router)
 app.include_router(audit_logs.router)
 app.include_router(visit_history.router)
 app.include_router(reports.router)
+app.include_router(attendance_corrections.router)
 
 @app.get("/auth/me")
 def get_my_profile(
