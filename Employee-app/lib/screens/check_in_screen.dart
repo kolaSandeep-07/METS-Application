@@ -16,23 +16,12 @@ class CheckInScreen extends StatefulWidget {
 }
 
 class _CheckInScreenState extends State<CheckInScreen> with LocationLoader {
-  bool _busy = false; // stops a double tap from opening the camera twice
-
   @override
   void initState() {
     super.initState();
     loadLocation();
   }
 
-  void _checkIn() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Attendance is blocked until live face matching and liveness are configured.',
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
