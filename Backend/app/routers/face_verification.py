@@ -112,6 +112,35 @@ def create_face_challenge(
     _provider_unavailable()
 
 
+@router.post("/demo/capture")
+async def demo_face_capture(
+    selfie_image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("employee")),
+):
+    """Accept a consented demo camera capture without claiming biometric verification.
+
+    The image is validated in memory and discarded. This endpoint deliberately
+    performs no face matching, liveness detection, persistence, or attendance write.
+    """
+    _employee_for_user(db, current_user.id)
+    image_bytes = await _read_image(selfie_image)
+    # Keep the capture transient; never persist or log demo biometric imagery.
+    del image_bytes
+    return {
+        "status": "demo_capture_accepted",
+        "mode": "simulated",
+        "biometric_match_performed": False,
+        "liveness_performed": False,
+        "image_persisted": False,
+        "attendance_recorded": False,
+        "message": (
+            "Demo camera capture received. Face matching and liveness are simulated "
+            "and are not being performed; no attendance was recorded."
+        ),
+    }
+
+
 @router.post("/verify")
 async def verify_face(
     reference_image: UploadFile = File(...),
