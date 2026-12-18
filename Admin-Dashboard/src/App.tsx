@@ -78,19 +78,23 @@ function App() {
   }
   const go = (next: Page) => { setPage(next); setMobileNav(false) }
   const filtered = useMemo(() => employeeData.filter(e => `${e.name} ${e.id} ${e.team} ${e.role}`.toLowerCase().includes(query.toLowerCase()) && (filter === 'All status' || e.status === filter)), [employeeData, query, filter])
-  const act = (label: string) => notify(`${label} is ready to connect to your workspace.`)
-  const logOut = () => { setProfileMenuOpen(false); setLoggedIn(false) }
-  const createEmployee = (values: EmployeeFormValues) => {
-    const initials = values.name.trim().split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase()
-    const newEmployee: Employee = { ...values, id: `EMP-${String(1200 + employeeData.length).padStart(4, '0')}`, location: 'India', status: 'Active', joined: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), face: initials }
-    setEmployeeData(current => [newEmployee, ...current])
-    setDialog(null)
-    notify(`${newEmployee.name} was added to employees.`)
+  const act = (label: string) => notify(`${label} is not connected to a supported backend workflow yet.`)
+  const logOut = () => { setProfileMenuOpen(false); clearAdminSession(); setAdminUser(null); setLoggedIn(false) }
+  const createEmployee = async (values: EmployeeFormValues) => {
+    try {
+      const team = teamDirectory.find(t => t.name === values.team)
+      if (!team?.apiId) throw new Error('Select a team loaded from the server.')
+      await api.post('/admin/employees',{full_name:values.name,email:values.email,password:values.password,employee_code:values.employeeCode,mobile:values.phone || null,territory:team.territories,team_id:team.apiId})
+      setDialog(null); notify(`${values.name} was created on the server.`); await loadAdminData()
+    } catch (error) { notify(error instanceof Error ? error.message : 'Employee creation failed.') }
   }
-  const createTeam = (values: TeamFormValues) => {
-    setTeamDirectory(current => [{ ...values, members: '0', status: values.lead ? 'Active' : 'No lead' }, ...current])
-    setDialog(null)
-    notify(`${values.name} was created.`)
+  const createTeam = async (values: TeamFormValues) => {
+    try {
+      const lead = employeeData.find(e => e.name === values.lead && e.userId)
+      if (!lead?.userId) throw new Error('A valid Team Lead account is required before creating a team.')
+      await api.post('/admin/teams',{team_name:values.name,team_lead_user_id:lead.userId,territory:values.territories})
+      setDialog(null); notify(`${values.name} was created on the server.`); await loadAdminData()
+    } catch (error) { notify(error instanceof Error ? error.message : 'Team creation failed.') }
   }
   if (!loggedIn) return <SignIn onSignIn={signIn} />
   return <div className="app-shell">
