@@ -19,7 +19,7 @@ router = APIRouter(prefix="/visits", tags=["Field Visits"])
 employee_only = require_roles("employee")
 any_role = require_roles("employee", "team_lead", "admin")
 
-EDITABLE = ("draft", "rejected")
+EDITABLE = ("draft", "rejected", "correction_requested")
 
 
 def visible_visits(db: Session, user: User):
@@ -68,7 +68,7 @@ def create_visit(
 
 @router.get("", response_model=VisitList)
 def list_visits(
-    status: Optional[Literal["draft", "submitted", "approved", "rejected"]] = None,
+        status: Optional[Literal["draft", "submitted", "approved", "rejected", "correction_requested"]] = None,
     from_date: Optional[date] = None,
     to_date: Optional[date] = None,
     customer_id: Optional[int] = None,
@@ -135,13 +135,20 @@ def submit_visit(
     visit = find_visit(visit_id, db, user)
     if visit.status not in EDITABLE:
         raise HTTPException(status_code=409, detail=f"Visit is already {visit.status}")
-    action = "resubmitted" if visit.status == "rejected" else "submitted"
+    previous_status = visit.status
+    action = "submitted" if previous_status == "draft" else "resubmitted"
     visit.status = "submitted"
     visit.submitted_at = datetime.now(timezone.utc)
     visit.reviewed_by = None
     visit.reviewed_at = None
     visit.rejection_reason = None
-    db.add(VisitApprovalHistory(visit_id=visit.id, action=action, actor_user_id=user.id))
+    db.add(VisitApprovalHistory(
+        visit_id=visit.id,
+        action=action,
+        from_status=previous_status,
+        to_status="submitted",
+        actor_user_id=user.id
+    ))
     db.commit()
     db.refresh(visit)
     return visit

@@ -20,13 +20,22 @@ any_role = require_roles("employee", "team_lead", "admin")
 def review_visit(visit_id: int, db: Session, user: User, new_status: str, reason=None):
     visit = find_visit(visit_id, db, user)
     if visit.status != "submitted":
-        raise HTTPException(status_code=409, detail=f"Only submitted visits can be reviewed (this one is {visit.status})")
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only submitted visits can be reviewed (this one is {visit.status})"
+        )
+    previous_status = visit.status
     visit.status = new_status
     visit.reviewed_by = user.id
     visit.reviewed_at = datetime.now(timezone.utc)
     visit.rejection_reason = reason
     db.add(VisitApprovalHistory(
-        visit_id=visit.id, action=new_status, actor_user_id=user.id, reason=reason
+        visit_id=visit.id,
+        action=new_status,
+        from_status=previous_status,
+        to_status=new_status,
+        actor_user_id=user.id,
+        reason=reason
     ))
     db.commit()
     db.refresh(visit)
@@ -63,6 +72,16 @@ def reject_visit(
     user: User = Depends(team_lead_only)
 ):
     return review_visit(visit_id, db, user, "rejected", data.reason)
+
+
+@router.post("/{visit_id}/request-correction", response_model=VisitResponse)
+def request_correction(
+    visit_id: int,
+    data: RejectRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(team_lead_only)
+):
+    return review_visit(visit_id, db, user, "correction_requested", data.reason)
 
 
 @router.get("/{visit_id}/history", response_model=list[HistoryResponse])

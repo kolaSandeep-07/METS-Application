@@ -12,6 +12,7 @@ from app.routers import leave
 from app.routers import customers, retailers, visits, gps_tracking
 from app.routers import evidence
 from app.routers import approvals
+from app.routers import visit_history
 
 app = FastAPI(
     swagger_ui_parameters={
@@ -50,6 +51,7 @@ app.include_router(visits.router)
 app.include_router(gps_tracking.router)
 app.include_router(evidence.router)
 app.include_router(approvals.router)
+app.include_router(visit_history.router)
 
 @app.get("/auth/me")
 def get_my_profile(
