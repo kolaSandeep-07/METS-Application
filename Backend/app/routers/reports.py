@@ -5,7 +5,7 @@ from typing import Literal, Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, require_roles
@@ -97,6 +97,7 @@ def employee_stats_query(db: Session, date_range: DateRange):
             EmployeeProfile.is_active.is_(True),
             User.is_active.is_(True),
             User.role == "employee",
+            or_(EmployeeProfile.team_id.is_(None), Team.is_active.is_(True)),
         )
         .outerjoin(
             FieldVisit,
