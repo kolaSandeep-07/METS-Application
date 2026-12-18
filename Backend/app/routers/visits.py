@@ -49,7 +49,14 @@ def visible_visits(db: Session, user: User):
             FieldVisit.status != "draft"
         )
 
-    return query.filter(FieldVisit.employee_user_id == user.id)
+    active_employee_user_ids = db.query(EmployeeProfile.user_id).filter(
+        EmployeeProfile.user_id == user.id,
+        EmployeeProfile.is_active.is_(True),
+    )
+    return query.filter(
+        FieldVisit.employee_user_id == user.id,
+        FieldVisit.employee_user_id.in_(active_employee_user_ids),
+    )
 
 
 def find_visit(visit_id: int, db: Session, user: User) -> FieldVisit:
