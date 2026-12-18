@@ -52,7 +52,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
       _retailerId = old.retailerId;
       _partyType = old.customerId != null ? 'Customer' : 'Retailer';
       _purpose = _purposes.contains(old.purpose) ? old.purpose : 'Other';
-      _visitDate = DateTime.tryParse(old.timeLabel) ?? DateTime.now();
+      _visitDate = old.visitDate ?? DateTime.now();
     }
   }
 
