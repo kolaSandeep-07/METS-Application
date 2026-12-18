@@ -70,3 +70,26 @@ def test_salary_assignment_rejects_invalid_effective_dates():
             effective_from=date(2026, 2, 1),
             effective_to=date(2026, 1, 31),
         )
+
+
+
+def test_salary_assignment_rejects_invalid_component_override_code():
+    with pytest.raises(ValidationError):
+        SalaryAssignmentCreate(
+            employee_id=1,
+            salary_structure_id=1,
+            base_salary="25000",
+            effective_from=date(2026, 1, 1),
+            component_overrides={"basic salary": "1000"},
+        )
+
+
+def test_salary_assignment_accepts_component_code_override():
+    payload = SalaryAssignmentCreate(
+        employee_id=1,
+        salary_structure_id=1,
+        base_salary="25000",
+        effective_from=date(2026, 1, 1),
+        component_overrides={"HRA": "1000"},
+    )
+    assert payload.component_overrides == {"HRA": Decimal("1000")}
