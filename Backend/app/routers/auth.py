@@ -1,8 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
+from sqlalchemy import or_
+
+from app.core.dependencies import get_db
 from app.models.user import User
+from app.models.employee import EmployeeProfile
 from app.schemas.user import LoginRequest
 from app.core.security import verify_password, create_access_token
 
@@ -12,25 +15,31 @@ router = APIRouter(
 )
 
 
-# Database session dependency
-def get_db():
-    db = SessionLocal()
-
-    try:
-        yield db
-    finally:
-        db.close()
-
-
 @router.post("/login")
 def login(
     login_data: LoginRequest,
     db: Session = Depends(get_db)
 ):
-    # Find user by email
-    user = db.query(User).filter(
-        User.email == login_data.email
-    ).first()
+    # Support email (all roles) and employee code/mobile (employee app).
+    identifier = login_data.identifier or (str(login_data.email) if login_data.email else "")
+    matches = (
+        db.query(User)
+        .outerjoin(EmployeeProfile, EmployeeProfile.user_id == User.id)
+        .filter(or_(
+            User.email == identifier,
+            EmployeeProfile.employee_code == identifier,
+            EmployeeProfile.mobile == identifier,
+        ))
+        .all()
+    )
+
+    if len(matches) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This login identifier matches multiple accounts. Contact an administrator.",
+        )
+
+    user = matches[0] if matches else None
 
     # Check whether user exists
     if not user:
