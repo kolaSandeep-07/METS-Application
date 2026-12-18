@@ -53,7 +53,7 @@ class TargetsPage extends StatelessWidget {
                             ProgressMetric(
                               '${item['achieved_value']} / ${item['target_value']}',
                               '${(item['achievement_percentage'] as num?)?.toStringAsFixed(1) ?? '0'}%',
-                              (((item['achievement_percentage'] as num?)?.toDouble() ?? 0) / 100).clamp(0, 1),
+                              (((item['achievement_percentage'] as num?)?.toDouble() ?? 0) / 100).clamp(0.0, 1.0).toDouble(),
                             ),
                           ] else
                             Caption(item['message']?.toString() ?? 'Calculation is not available.'),
