@@ -13,6 +13,7 @@ import app.models.evidence
 import app.models.approval
 import app.models.target
 import app.models.notification
+import app.models.face_enrollment
 
 Base.metadata.create_all(bind=engine)
 
