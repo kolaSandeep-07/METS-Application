@@ -3,18 +3,15 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/device_service.dart';
-import '../services/mock_data.dart';
 import '../theme/app_theme.dart';
-import '../widgets/pills.dart';
 import 'main_shell.dart';
 
-enum _Scan { ready, scanning, matched, failed }
+enum _Scan { ready, scanning, captured }
 
 /// Sign in, step 2 of 2 (PDF page 6).
 ///
-/// PROTOTYPE ONLY: the photo is real, but nothing compares it yet. The
-/// "Match" / "No match" buttons choose the result. Remove them before real employees use the app, and let the
-/// backend decide whether the face matches.
+/// DEMO ONLY: captures a selfie but does not perform face matching or
+/// liveness detection. Production access must be gated by backend verification.
 class FaceCheckScreen extends StatefulWidget {
   const FaceCheckScreen({super.key});
 
@@ -34,7 +31,11 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
     if (!mounted) return;
     setState(() {
       _photo = photo;
-      if (photo == null) _scan = _Scan.ready; // camera was cancelled
+      if (photo == null) {
+        _scan = _Scan.ready; // camera was cancelled
+      } else {
+        _scan = _Scan.captured;
+      }
     });
   }
 
@@ -57,30 +58,24 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
         AppColors.cardBorder,
       ),
       _Scan.scanning => (
-        'Scanning…',
-        'Prototype: choose a result below.',
+        'Capturing…',
+        'Taking a demo selfie. No biometric check is running.',
         AppColors.primaryLight,
       ),
-      _Scan.matched => (
-        'Face matched',
-        'Welcome, ${MockData.employee.name}.',
+      _Scan.captured => (
+        'Demo capture received',
+        'Camera capture succeeded. Face matching and liveness are not performed in this demo.',
         AppColors.approved,
-      ),
-      _Scan.failed => (
-        'Face not matched',
-        'Only the registered employee can sign in.',
-        AppColors.correction,
       ),
     };
 
     final (buttonText, onPressed) = switch (_scan) {
-      _Scan.ready => ('Start face scan', _startScan),
+      _Scan.ready => ('Capture demo selfie', _startScan),
       _Scan.scanning => ('Please wait', null), // null = disabled button
-      _Scan.matched => ('Continue', _openApp),
-      _Scan.failed => ('Try again', _startScan),
+      _Scan.captured => ('Continue demo', _openApp),
     };
 
-    final done = _scan == _Scan.matched || _scan == _Scan.failed;
+    final captured = _scan == _Scan.captured;
 
     return Scaffold(
       appBar: AppBar(
@@ -130,15 +125,9 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Column(
                 children: [
-                  _CheckRow('Liveness (blink + head turn)', done ? true : null),
-                  _CheckRow(
-                    'Match with HR-enrolled photo',
-                    done ? _scan == _Scan.matched : null,
-                  ),
-                  _CheckRow(
-                    'Registered device ${MockData.employee.employeeId}',
-                    done ? true : null,
-                  ),
+                  _CheckRow('Camera capture', captured ? true : null),
+                  _CheckRow('Face match (not performed)', null),
+                  _CheckRow('Liveness (not performed)', null),
                 ],
               ),
             ),
@@ -153,33 +142,9 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
             spacing: 10,
             children: [
               FilledButton(onPressed: onPressed, child: Text(buttonText)),
-              Wrap(
-                spacing: 8,
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Text(
-                    'Prototype demo:',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                    ),
-                  ),
-                  for (final (label, result) in const [
-                    ('Match', _Scan.matched),
-                    ('No match', _Scan.failed),
-                    ('Reset', _Scan.ready),
-                  ])
-                    FilterPill(
-                      label: label,
-                      selected: false,
-                      onTap: () => _set(result),
-                    ),
-                ],
-              ),
               const Text(
-                'Your face data is encrypted and used only to confirm you are '
-                'the registered employee.',
+                'Demo only: this selfie is not saved or used for biometric '
+                'verification. Do not use this screen as production authentication.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
