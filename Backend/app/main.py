@@ -24,6 +24,7 @@ from app.models.audit_log import AuditLog
 from app.routers import visit_history
 from app.routers import reports
 from app.routers import attendance_corrections
+from app.routers import payroll
 
 app = FastAPI(
     swagger_ui_parameters={
