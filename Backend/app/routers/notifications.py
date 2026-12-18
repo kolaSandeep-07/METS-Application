@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import update
 
 from app.core.dependencies import get_db, require_roles
 from app.models.user import User
@@ -124,24 +125,19 @@ def mark_all_notifications_read(
     db: Session = Depends(get_db),
     current_user: User = Depends(all_roles)
 ):
-    notifications = (
-        db.query(Notification)
-        .filter(
-            Notification.user_id == current_user.id,
-            Notification.is_read.is_(False)
-        )
-        .all()
-    )
-
     now = datetime.now(timezone.utc)
-
-    for notification in notifications:
-        notification.is_read = True
-        notification.read_at = now
-
+    result = db.execute(
+        update(Notification)
+        .where(
+            Notification.user_id == current_user.id,
+            Notification.is_read.is_(False),
+        )
+        .values(is_read=True, read_at=now)
+        .execution_options(synchronize_session=False)
+    )
     db.commit()
 
     return NotificationMessageResponse(
         message="All notifications marked as read",
-        updated_count=len(notifications)
+        updated_count=result.rowcount or 0,
     )
