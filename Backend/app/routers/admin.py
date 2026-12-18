@@ -61,10 +61,13 @@ def create_team(
         )
 
     # Validate the selected Team Lead
-    team_lead = db.query(User).filter(
+    team_lead = db.query(User).join(
+        TeamLeadProfile, TeamLeadProfile.user_id == User.id
+    ).filter(
         User.id == team_data.team_lead_user_id,
         User.role == "team_lead",
-        User.is_active == True
+        User.is_active.is_(True),
+        TeamLeadProfile.is_active.is_(True),
     ).first()
 
     if not team_lead:
@@ -666,10 +669,13 @@ def update_team(
             raise HTTPException(status_code=409, detail="Team name already exists.")
 
     if "team_lead_user_id" in updates and updates["team_lead_user_id"] is not None:
-        lead = db.query(User).filter(
+        lead = db.query(User).join(
+            TeamLeadProfile, TeamLeadProfile.user_id == User.id
+        ).filter(
             User.id == updates["team_lead_user_id"],
             User.role == "team_lead",
             User.is_active.is_(True),
+            TeamLeadProfile.is_active.is_(True),
         ).first()
         if not lead:
             raise HTTPException(status_code=404, detail="Active Team Lead account not found.")
