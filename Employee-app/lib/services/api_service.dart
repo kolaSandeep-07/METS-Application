@@ -132,13 +132,16 @@ class ApiService {
     if ((customerId == null) == (retailerId == null)) {
       throw ApiException('Select exactly one customer or retailer.');
     }
-    final response = await _post('/visits', {
-      if (customerId case final id?) 'customer_id': id,
-      if (retailerId case final id?) 'retailer_id': id,
+    final payload = <String, dynamic>{
       'visit_date': visitDate.toIso8601String().split('T').first,
       'purpose': purpose,
-      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-    });
+    };
+    if (customerId != null) payload['customer_id'] = customerId;
+    if (retailerId != null) payload['retailer_id'] = retailerId;
+    if (notes != null && notes.trim().isNotEmpty) {
+      payload['notes'] = notes.trim();
+    }
+    final response = await _post('/visits', payload);
     final data = _decode(response);
     if (response.statusCode != 201) {
       throw ApiException(_detail(data, 'Unable to create visit.'));
