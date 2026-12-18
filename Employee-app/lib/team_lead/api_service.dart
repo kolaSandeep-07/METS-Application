@@ -85,7 +85,9 @@ class TeamLeadApiService {
   }
   Map<String,dynamic> _decode(http.Response response) {
     try { final value=jsonDecode(response.body); if(value is Map<String,dynamic>) return value; }
-    on FormatException { }
+    on FormatException {
+      // Keep the API error handler resilient when the server returns non-JSON.
+    }
     if(response.statusCode >= 200 && response.statusCode < 300) throw const TeamLeadApiException('The server returned an invalid response.');
     return {'detail':'Server error'};
   }
