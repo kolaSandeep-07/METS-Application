@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'api_service.dart';
 
 import 'auth.dart';
-import 'field_work.dart';
-import 'field_work_data.dart';
 import 'models.dart';
 import 'overview.dart';
 import 'performance.dart';
@@ -64,9 +62,7 @@ class TeamLeadShell extends StatefulWidget {
   State<TeamLeadShell> createState() => _TeamLeadShellState();
 }
 
-class _TeamLeadShellState extends State<TeamLeadShell>
-    with WidgetsBindingObserver {
-  final _fieldWork = FieldWorkData();
+class _TeamLeadShellState extends State<TeamLeadShell> {
   _Tab _tab = _Tab.home;
   bool _monthly = false;
   VisitStatus _reviewStatus = VisitStatus.pending;
@@ -75,30 +71,7 @@ class _TeamLeadShellState extends State<TeamLeadShell>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     widget.data.load();
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _fieldWork.setForeground(
-      lifecycle == null || lifecycle == AppLifecycleState.resumed,
-    );
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _fieldWork.setForeground(true);
-    } else if (state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      _fieldWork.setForeground(false);
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _fieldWork.dispose();
-    super.dispose();
   }
 
   void _selectTab(_Tab tab) => setState(() {
@@ -149,7 +122,6 @@ class _TeamLeadShellState extends State<TeamLeadShell>
           onPayroll: () => ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
           ),
-          fieldWork: _fieldWork,
         ),
         _Tab.reviews => ReviewList(
           data: data,
