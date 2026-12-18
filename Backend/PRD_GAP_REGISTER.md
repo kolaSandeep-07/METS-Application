@@ -36,14 +36,15 @@ This register records repository observations against the supplied PRD. It disti
 ### P0.2 API contract and versioning
 **PRD:** Section 11 and API Catalogue (Table 5).
 
-**Observed:** The current routers expose unversioned paths such as `/attendance`, `/tracking`, `/visits`, `/approvals`, `/targets`, and `/payroll`. The PRD catalogue specifies `/api/v1/...` paths and some names differ from the current router prefixes.
+**Observed:** Existing unversioned routes remain available. The backend now also mounts all registered API routers under `/api/v1`, with a versioned current-user profile endpoint. A PRD-to-implementation route map is recorded in `Backend/API_CONTRACT_STATUS.md`. Several PRD operations are still absent or have different names (including auth session/password operations, payroll lifecycle, and report catalogue operations).
 
-**Work:**
-1. Produce an endpoint-by-endpoint contract map from the PRD catalogue to actual FastAPI routes.
-2. Identify absent operations and request/response mismatches.
-3. Decide a backward-compatible versioning strategy.
-4. Add contract tests and publish the final OpenAPI contract.
-5. Update frontend clients against the agreed contract.
+**Completed in this branch:** Backward-compatible `/api/v1` aliases and route-presence regression coverage.
+
+**Remaining work:**
+1. Agree canonical names and request/response schemas with all three frontend teams.
+2. Identify and implement approved missing operations and payload mismatches.
+3. Publish and review the generated OpenAPI contract.
+4. Update frontend clients against the agreed contract and add endpoint-level integration tests.
 
 ### P0.3 End-to-end application integration
 **PRD:** Sections 8, 15, 18.
@@ -70,9 +71,11 @@ This register records repository observations against the supplied PRD. It disti
 ### P1.1 GPS offline synchronization and evidence
 **PRD:** Sections 5.4, 12, 13.
 
-**Observed:** GPS start/location/stop and live/history routes exist. Location requests accept a client-provided `recorded_at` timestamp. No idempotency key or server-side duplicate reconciliation is evident in the inspected location route.
+**Observed:** GPS start/location/stop and live/history routes exist. Starting tracking now returns an existing active session rather than creating a duplicate session. Location requests accept a client-provided `recorded_at` timestamp; event-level idempotency keys and server-side duplicate reconciliation are not yet implemented.
 
-**Work:** Define the offline event contract, idempotency key, server receipt timestamp, accuracy validation, ordering/conflict behavior, retention, and tests. Confirm tracking interval/retention/geofence policy with the organization before enforcing values.
+**Completed in this branch:** GPS start idempotency and regression coverage; coordinate, accuracy, speed and timestamp edge-case tests.
+
+**Remaining work:** Define the offline event contract, event idempotency key, server receipt timestamp, ordering/conflict behavior, retention, and synchronization tests. Confirm tracking interval/retention/geofence policy with the organization before enforcing values.
 
 ### P1.2 Field-visit evidence lifecycle
 **PRD:** Sections 5.5, 6.1, 12.
@@ -120,3 +123,13 @@ This register records repository observations against the supplied PRD. It disti
 - Target calculations reconcile to approved source records.
 - Payroll configuration is testable without unapproved payroll calculations.
 - Known limitations, environment versions, seed data, setup instructions and test evidence are delivered to QA.
+
+
+## Progress update — 18 December 2026
+
+- Added regression coverage for GPS validation boundaries and idempotent GPS session start.
+- Added backward-compatible `/api/v1` route aliases while retaining existing paths.
+- Added payroll salary-component override validation: assignment override keys must be valid component codes and must exist in the selected salary structure.
+- Added PRD-to-current-route mapping in `Backend/API_CONTRACT_STATUS.md`.
+- Backend CI passed on commit `8048d89434f2067f025b375292b079aca3117beb` (42 tests; see [run 107](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336466611)).
+- This update does not close the PostgreSQL migration, real face-provider, production object-storage, missing payroll lifecycle, business-rule, frontend integration, or end-to-end QA gates.
