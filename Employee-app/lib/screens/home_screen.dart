@@ -8,7 +8,6 @@ import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/status_chip.dart';
-import 'check_in_screen.dart';
 import 'new_visit_screen.dart';
 import 'salary_screen.dart';
 import 'visit_detail_screen.dart';
@@ -37,32 +36,29 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  void _checkIn() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const CheckInScreen()));
-  }
-
-  /// Ask first, because checking out by accident would end the work day.
-  Future<void> _checkOut() async {
-    final confirmed = await showDialog<bool>(
+  void _showAttendanceUnavailable(String action) {
+    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Check out now?'),
-        content: const Text('This ends your work day.'),
+        title: const Text('Attendance verification unavailable'),
+        content: Text(
+          '$action is blocked until the live face-matching and liveness '
+          'provider is connected to the backend. A demo selfie or app login '
+          'cannot authorize attendance. No attendance record was created.',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Yes, check out'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
           ),
         ],
       ),
     );
-    if (confirmed == true) AttendanceStore.instance.checkOut();
   }
+
+  void _checkIn() => _showAttendanceUnavailable('Check-in');
+
+  void _checkOut() => _showAttendanceUnavailable('Check-out');
 
   void _openSalary() {
     Navigator.of(context)
@@ -296,7 +292,7 @@ class _CheckInCard extends StatelessWidget {
       (null, _) => (
         const StatusChip(label: 'Not checked in', color: AppColors.pending),
         'Shift ${employee.shiftStart} – ${employee.shiftEnd} · '
-            'Location tracking starts at check-in',
+            'Attendance is blocked until live face verification is configured',
       ),
       (final start?, null) => (
         StatusChip(
