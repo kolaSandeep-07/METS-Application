@@ -286,3 +286,44 @@ def export_employee_performance_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/team-performance/export.csv")
+def export_team_performance_csv(
+    team_id: Optional[int] = Query(None),
+    date_range: DateRange = Depends(get_date_range),
+    db: Session = Depends(get_db),
+    user: User = Depends(admin_or_team_lead),
+):
+    teams_query = db.query(Team).filter(Team.is_active.is_(True))
+    if user.role == "team_lead":
+        teams_query = teams_query.filter(Team.team_lead_user_id == user.id)
+    if team_id is not None:
+        teams_query = teams_query.filter(Team.id == team_id)
+    teams = teams_query.order_by(Team.team_name).all()
+
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "team_id", "team_name", "team_lead_user_id", "employee_count",
+        "total_visits", "approved_visits", "pending_visits", "rejected_visits",
+    ])
+    for team in teams:
+        rows = employee_stats_query(db, date_range).filter(
+            EmployeeProfile.team_id == team.id
+        ).all()
+        writer.writerow([
+            team.id, team.team_name, team.team_lead_user_id, len(rows),
+            sum(row.total_visits for row in rows),
+            sum(row.approved_visits for row in rows),
+            sum(row.pending_visits for row in rows),
+            sum(row.rejected_visits for row in rows),
+        ])
+
+    output.seek(0)
+    filename = f"team-performance-{date_range.start_date}-{date_range.end_date}.csv"
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
