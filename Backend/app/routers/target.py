@@ -106,9 +106,14 @@ def ensure_target_access(db: Session, target: Target, user: User):
         if target.assignment_type == "team":
             allowed = target.team_id == team.id
         else:
-            allowed = db.query(EmployeeProfile).filter(
+            allowed = db.query(EmployeeProfile.id).join(
+                User, User.id == EmployeeProfile.user_id
+            ).filter(
                 EmployeeProfile.id == target.employee_id,
-                EmployeeProfile.team_id == team.id
+                EmployeeProfile.team_id == team.id,
+                EmployeeProfile.is_active.is_(True),
+                User.is_active.is_(True),
+                User.role == "employee",
             ).first() is not None
 
         if not allowed:
