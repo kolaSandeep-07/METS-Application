@@ -92,7 +92,7 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   Row(
                     children: [
-                      const _Step('1', 'Team Lead ID', active: true),
+                      const _Step('1', 'Work email', active: true),
                       Expanded(
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 10),
@@ -100,7 +100,7 @@ class _LoginPageState extends State<LoginPage> {
                           color: line,
                         ),
                       ),
-                      const _Step('2', 'Face check'),
+                      const _Step('2', 'Role check'),
                     ],
                   ),
                   const SizedBox(height: 16),
