@@ -133,3 +133,6 @@ This register records repository observations against the supplied PRD. It disti
 - Added PRD-to-current-route mapping in `Backend/API_CONTRACT_STATUS.md`.
 - Backend CI passed on commit `8048d89434f2067f025b375292b079aca3117beb` (42 tests; see [run 107](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336466611)).
 - This update does not close the PostgreSQL migration, real face-provider, production object-storage, missing payroll lifecycle, business-rule, frontend integration, or end-to-end QA gates.
+
+
+- Latest regression update: visit schema validation covers party identifiers and approval reasons; Backend CI passed 48 tests on `ba36844dc964a56ae07d7da264c4c630b2bee4a7` ([run 113](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336762874)).
