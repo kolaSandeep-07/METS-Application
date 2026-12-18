@@ -10,6 +10,7 @@ from app.routers import attendance
 from app.routers import team_lead_attendance
 from app.routers import leave
 from app.routers import customers, retailers, visits, gps_tracking
+from app.routers import evidence
 
 app = FastAPI(
     swagger_ui_parameters={
@@ -46,6 +47,7 @@ app.include_router(customers.router)
 app.include_router(retailers.router)
 app.include_router(visits.router)
 app.include_router(gps_tracking.router)
+app.include_router(evidence.router)
 
 @app.get("/auth/me")
 def get_my_profile(

@@ -9,6 +9,7 @@ import app.models.leave
 import app.models.customer
 import app.models.retailer
 import app.models.visit
+import app.models.evidence
 
 Base.metadata.create_all(bind=engine)
 
