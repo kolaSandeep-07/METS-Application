@@ -278,3 +278,31 @@ def get_leave_summary(
         "approved_requests": approved,
         "rejected_requests": rejected
     }
+
+@router.patch("/{leave_id}/cancel", response_model=LeaveResponse)
+def cancel_my_leave_request(
+    leave_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("employee")),
+):
+    """Allow employees to cancel only their own pending leave request."""
+    employee = get_employee_profile(db, current_user.id)
+    leave = (
+        db.query(LeaveRequest)
+        .filter(
+            LeaveRequest.id == leave_id,
+            LeaveRequest.employee_id == employee.id,
+        )
+        .first()
+    )
+    if not leave:
+        raise HTTPException(status_code=404, detail="Leave request not found.")
+    if leave.status != "pending":
+        raise HTTPException(
+            status_code=409,
+            detail="Only pending leave requests can be cancelled.",
+        )
+    leave.status = "cancelled"
+    db.commit()
+    db.refresh(leave)
+    return leave
