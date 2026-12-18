@@ -72,6 +72,7 @@ def create_customer(
     db: Session = Depends(get_db),
     user: User = Depends(allowed_user)
 ):
+    visible_customers(db, user)  # enforce active employee profile
     customer = Customer(**data.model_dump(), created_by=user.id)
     db.add(customer)
     return save(db, customer)
