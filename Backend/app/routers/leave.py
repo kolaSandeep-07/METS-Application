@@ -142,9 +142,12 @@ def get_team_leave_requests(
             EmployeeProfile,
             LeaveRequest.employee_id == EmployeeProfile.id
         )
+        .join(User, User.id == EmployeeProfile.user_id)
         .filter(
             EmployeeProfile.team_id == team.id,
             EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
         .order_by(LeaveRequest.created_at.desc())
         .offset(skip)
@@ -181,10 +184,13 @@ def review_leave_request(
             EmployeeProfile,
             LeaveRequest.employee_id == EmployeeProfile.id
         )
+        .join(User, User.id == EmployeeProfile.user_id)
         .filter(
             LeaveRequest.id == leave_id,
             EmployeeProfile.team_id == team.id,
             EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
         .first()
     )
