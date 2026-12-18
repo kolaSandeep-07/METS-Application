@@ -74,16 +74,18 @@ class ApiService {
       throw ApiException(_detail(data, 'Login failed. Please try again.'));
     }
     final user = data['user'];
-    if (user is! Map || user['role'] != 'employee') {
-      throw ApiException('This account is not an employee account.');
+    if (user is! Map || !['employee', 'team_lead'].contains(user['role'])) {
+      throw ApiException('This account does not have mobile app access.');
     }
     final token = data['access_token'];
     if (token is! String || token.isEmpty) {
       throw ApiException('The server did not return an access token.');
     }
+    await _storage.deleteAll();
     await _storage.write(key: 'access_token', value: token);
     await _storage.write(key: 'user_id', value: user['id'].toString());
     await _storage.write(key: 'user_name', value: user['full_name']?.toString() ?? '');
+    await _storage.write(key: 'user_role', value: user['role'].toString());
     return data;
   }
 
