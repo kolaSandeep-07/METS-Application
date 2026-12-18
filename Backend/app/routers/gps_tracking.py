@@ -86,6 +86,14 @@ def get_visible_employee(
             detail="Employee not found",
         )
 
+    employee_user = db.query(User).filter(
+        User.id == employee.user_id,
+        User.is_active.is_(True),
+        User.role == "employee",
+    ).first()
+    if employee_user is None:
+        raise HTTPException(status_code=404, detail="Active employee account not found")
+
     if current_user.role == "employee":
         if employee.user_id != current_user.id:
             raise HTTPException(
@@ -281,6 +289,7 @@ def get_live_tracking(
             TrackingSession.is_active.is_(True),
             EmployeeProfile.is_active.is_(True),
             User.is_active.is_(True),
+            User.role == "employee",
         )
     )
 
