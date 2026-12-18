@@ -41,3 +41,12 @@ def test_correction_rejects_blank_reason():
             proposed_check_in=datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc),
             reason="     ",
         )
+
+
+def test_correction_rejects_timezone_naive_timestamp():
+    with pytest.raises(ValidationError):
+        AttendanceCorrectionCreate(
+            attendance_id=1,
+            proposed_check_in=datetime(2026, 12, 18, 9, 0),
+            reason="Correcting check-in time",
+        )
