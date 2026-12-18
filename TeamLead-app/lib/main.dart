@@ -173,7 +173,9 @@ class _TeamLeadShellState extends State<TeamLeadShell>
         _Tab.profile => ProfilePage(
           data: data,
           onTeam: () => _selectTab(_Tab.team),
-          onMonthly: _openMonthly,
+          onMonthly: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
+          ),
           onAttendance: () =>
               openPage<void>(context, LeadAttendanceReport(data: _fieldWork)),
           onEmployeeAttendance: () => openPage<void>(
