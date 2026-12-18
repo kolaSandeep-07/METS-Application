@@ -151,7 +151,7 @@ class HomePage extends StatelessWidget {
                   child: _HomeMetric(
                     label: 'Average target achievement',
                     value: '${data.averageAchievementPercent}%',
-                    fraction: data.salesPercent / 100,
+                    fraction: data.averageAchievementPercent / 100,
                   ),
                 ),
               ),
