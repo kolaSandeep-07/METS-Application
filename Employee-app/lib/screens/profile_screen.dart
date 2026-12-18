@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/api_service.dart';
 import '../services/employee_profile_store.dart';
+import '../services/attendance_store.dart';
+import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/coming_soon.dart';
 import '../widgets/info_row.dart';
@@ -53,6 +55,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await ApiService.instance.logout();
       _profileStore.clearProfile();
+      AttendanceStore.instance.clear();
+      VisitStore.instance.clear();
 
       if (!mounted) return;
 
