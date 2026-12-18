@@ -1,229 +1,137 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
-import '../models/target.dart';
-import '../services/mock_data.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
-import '../widgets/pills.dart';
 
-/// Performance tab (PDF page 8): sales ring, assigned targets, weekly bars.
-class TargetsScreen extends StatelessWidget {
+class TargetsScreen extends StatefulWidget {
   const TargetsScreen({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Targets',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-        ),
-        actions: [MonthPill(formatMonth(MockData.targetMonth))],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: const [
-          _SalesCard(),
-          SizedBox(height: 12),
-          _AssignedCard(),
-          SizedBox(height: 12),
-          _WeeklyCard(),
-        ],
-      ),
-    );
-  }
+  State<TargetsScreen> createState() => _TargetsScreenState();
 }
 
-class _SalesCard extends StatelessWidget {
-  const _SalesCard();
+class _TargetsScreenState extends State<TargetsScreen> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic>? _performance;
 
-  /// Days from today until the end of the target month.
-  int get _daysLeft {
-    final month = MockData.targetMonth;
-    final now = DateTime.now();
-    // Day 0 of the next month = the last day of this month
-    final lastDay = DateTime.utc(month.year, month.month + 1, 0);
-    final today = DateTime.utc(now.year, now.month, now.day);
-    return max(0, lastDay.difference(today).inDays);
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await ApiService.instance.getMyPerformance();
+      if (!mounted) return;
+      setState(() {
+        _performance = result;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  String _amount(dynamic value) {
+    if (value == null) return '—';
+    final number = num.tryParse(value.toString());
+    if (number == null) return value.toString();
+    return number % 1 == 0 ? number.toInt().toString() : number.toStringAsFixed(2);
   }
 
   @override
   Widget build(BuildContext context) {
-    const sales = MockData.salesTarget;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 92,
-              height: 92,
-              child: Stack(
-                fit: StackFit.expand, // the ring fills the whole box
-                children: [
-                  CircularProgressIndicator(
-                    value: sales.progress,
-                    strokeWidth: 11,
-                    strokeCap: StrokeCap.round,
-                    color: AppColors.primaryLight,
-                    backgroundColor: AppColors.cardBorder,
-                  ),
-                  Center(
-                    child: Text(
-                      '${(sales.progress * 100).round()}%',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(
-                    sales.label,
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                  Text.rich(
-                    TextSpan(
-                      text: formatLakh(sales.achieved),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
+    final items = (_performance?['performance'] as List?) ?? const [];
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Targets', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+        actions: [
+          IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh'),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        TextSpan(
-                          text: ' of ${formatLakh(sales.goal)}',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        FilledButton(onPressed: _load, child: const Text('Retry')),
                       ],
                     ),
                   ),
-                  Text(
-                    'On track · $_daysLeft days left',
-                    style: const TextStyle(
-                      color: AppColors.approved,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Assigned targets', style: TextStyle(fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${_performance?['employee_name'] ?? 'Employee'} · ${_performance?['total_targets'] ?? items.length} targets',
+                                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (items.isEmpty)
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: Text('No active targets assigned')),
+                          ),
+                        )
+                      else
+                        for (final raw in items)
+                          if (raw is Map)
+                            _TargetCard(
+                              target: Map<String, dynamic>.from(raw),
+                              amount: _amount,
+                            ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+                ),
     );
   }
 }
 
-class _AssignedCard extends StatelessWidget {
-  const _AssignedCard();
+class _TargetCard extends StatelessWidget {
+  const _TargetCard({required this.target, required this.amount});
+  final Map<String, dynamic> target;
+  final String Function(dynamic) amount;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            const Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Assigned targets',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Icon(
-                  Icons.lock_outline,
-                  size: 13,
-                  color: AppColors.textSecondary,
-                ),
-                SizedBox(width: 4),
-                Text(
-                  'Set by Team Lead',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-            for (final target in MockData.targets) _TargetRow(target: target),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TargetRow extends StatelessWidget {
-  const _TargetRow({required this.target});
-
-  final Target target;
-
-  @override
-  Widget build(BuildContext context) {
-    String show(int n) => target.isMoney ? formatLakh(n) : '$n';
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  target.label,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              Text(
-                '${show(target.achieved)} / ${show(target.goal)} ${target.unit}'
-                    .trim(),
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: target.progress,
-            minHeight: 7,
-            borderRadius: BorderRadius.circular(4),
-            // Orange when the goal is almost reached
-            color: target.progress >= 0.9
-                ? AppColors.accent
-                : AppColors.primaryLight,
-            backgroundColor: AppColors.cardBorder,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A bar chart made of plain Containers, so no chart package is needed.
-class _WeeklyCard extends StatelessWidget {
-  const _WeeklyCard();
-
-  @override
-  Widget build(BuildContext context) {
-    const weeks = MockData.visitsPerWeek;
-    final highest = weeks.values.reduce(max);
-    const small = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
+    final available = target['calculation_available'] == true;
+    final percentage = num.tryParse(target['achievement_percentage']?.toString() ?? '');
+    final progress = percentage == null ? 0.0 : (percentage / 100).clamp(0.0, 1.0).toDouble();
+    final metric = target['metric']?.toString() ?? 'Target';
+    final goal = amount(target['target_value']);
+    final achieved = amount(target['achieved_value']);
+    final remaining = amount(target['remaining_value']);
 
     return Card(
       child: Padding(
@@ -231,38 +139,34 @@ class _WeeklyCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Visits per week',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end, // bars share a floor
-              spacing: 12,
-              children: [
-                for (final MapEntry(key: week, value: visits) in weeks.entries)
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text('$visits', style: small),
-                        const SizedBox(height: 4),
-                        Container(
-                          height: 90 * visits / highest,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          week,
-                          style: small.copyWith(color: AppColors.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+            Text(target['target_name']?.toString() ?? 'Assigned target',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('Metric: $metric', style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            const SizedBox(height: 14),
+            if (available) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('${percentage!.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                  Text('$achieved / $goal', style: const TextStyle(color: AppColors.textSecondary)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(5),
+                backgroundColor: AppColors.cardBorder,
+                color: AppColors.primaryLight,
+              ),
+              const SizedBox(height: 8),
+              Text('Remaining: $remaining', style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            ] else
+              Text(
+                target['message']?.toString() ?? 'Progress is not available for this metric yet.',
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
           ],
         ),
       ),
