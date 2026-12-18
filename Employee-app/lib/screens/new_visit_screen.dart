@@ -230,7 +230,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
                 DropdownMenuItem(value: 'Retailer', child: Text('Retailer')),
                 DropdownMenuItem(value: 'Customer', child: Text('Customer')),
               ],
-              onChanged: _saving ? null : (value) => setState(() {
+              onChanged: _saving || widget.editing != null ? null : (value) => setState(() {
                 _partyType = value!;
                 _customerId = null;
                 _retailerId = null;
@@ -252,7 +252,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
                   child: Text(label, overflow: TextOverflow.ellipsis),
                 );
               }).where((item) => item.value != null).toList(),
-              onChanged: _saving || _loadingParties ? null : (value) {
+              onChanged: _saving || _loadingParties || widget.editing != null ? null : (value) {
                 setState(() {
                   if (_partyType == 'Customer') {
                     _customerId = value;
