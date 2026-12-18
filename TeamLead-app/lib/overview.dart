@@ -6,6 +6,13 @@ import 'models.dart';
 import 'reviews.dart';
 import 'ui.dart';
 
+String _todayLabel() {
+  final now = DateTime.now();
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${weekdays[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
+}
+
 class HomePage extends StatelessWidget {
   const HomePage({
     super.key,
@@ -23,7 +30,6 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pending = data.count(VisitStatus.pending);
-    final unverified = data.employees.length - data.recommendations.length;
     final flagged = data.visits
         .where((visit) => visit.needsAttention)
         .firstOrNull;
@@ -44,10 +50,10 @@ class HomePage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Caption('Good afternoon', color: textMain),
-                            title('Priya Sharma', size: 23),
+                            title(data.leadName, size: 23),
                             const SizedBox(height: 3),
                             const Caption(
-                              'Team Lead · Hyderabad West',
+                              'Team Lead · Assigned team',
                               color: textMain,
                             ),
                           ],
@@ -171,9 +177,9 @@ class HomePage extends StatelessWidget {
                   onTap: onReviews,
                   child: _HomeMetric(
                     label: 'Visits today',
-                    value: '12',
-                    suffix: '/ 22 planned',
-                    fraction: 12 / 22,
+                    value: '${data.visitsInHistory}',
+                    suffix: 'in team history',
+                    fraction: data.visitsInHistory == 0 ? 0 : 1,
                   ),
                 ),
               ),
@@ -249,30 +255,7 @@ class HomePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 9),
               ],
-              Panel(
-                onTap: onPayroll,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: title('November performance', size: 14),
-                        ),
-                        unverified == 0
-                            ? StatusPill.submitted
-                            : StatusPill.toVerify,
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Caption(
-                      unverified == 0
-                          ? 'All recommendations are submitted'
-                          : '$unverified employees need a payroll recommendation',
-                    ),
-                  ],
-                ),
-              ),
+
             ],
           ),
         ),
