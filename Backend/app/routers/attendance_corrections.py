@@ -9,6 +9,7 @@ from app.models.employee import EmployeeProfile
 from app.models.team import Team
 from app.models.user import User
 from app.models.attendance_correction import AttendanceCorrectionRequest
+from app.services.notification_service import add_notification
 from app.schemas.attendance_correction import (
     AttendanceCorrectionCreate,
     AttendanceCorrectionReview,
@@ -61,6 +62,20 @@ def request_correction(
         reason=data.reason.strip(),
     )
     db.add(correction)
+    team = db.query(Team).filter(
+        Team.id == profile.team_id,
+        Team.is_active.is_(True),
+    ).first() if profile.team_id else None
+    if team and team.team_lead_user_id:
+        add_notification(
+            db=db,
+            user_id=team.team_lead_user_id,
+            title="Attendance correction requested",
+            message=f"Employee submitted a correction request for attendance #{attendance.id}.",
+            notification_type="attendance_correction_requested",
+            related_entity_type="attendance_correction",
+            related_entity_id=correction.id,
+        )
     db.commit()
     db.refresh(correction)
     return correction
@@ -164,6 +179,15 @@ def review_correction(
     correction.reviewed_by = user.id
     correction.reviewed_at = datetime.now(timezone.utc)
     correction.review_reason = reason
+    add_notification(
+        db=db,
+        user_id=correction.requested_by,
+        title="Attendance correction reviewed",
+        message=f"Your attendance correction request #{correction.id} was {data.decision}.",
+        notification_type=f"attendance_correction_{data.decision}",
+        related_entity_type="attendance_correction",
+        related_entity_id=correction.id,
+    )
     db.commit()
     db.refresh(correction)
     return correction
