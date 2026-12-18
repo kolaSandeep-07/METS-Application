@@ -200,3 +200,23 @@ def review_correction(
     db.commit()
     db.refresh(correction)
     return correction
+
+
+@router.get("/admin/all", response_model=list[AttendanceCorrectionResponse])
+def admin_all_corrections(
+    status: str | None = Query(default=None, pattern="^(pending|approved|rejected)$"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin")),
+):
+    """List attendance correction requests for the admin read-only dashboard."""
+    query = db.query(AttendanceCorrectionRequest)
+    if status:
+        query = query.filter(AttendanceCorrectionRequest.status == status)
+    return (
+        query.order_by(AttendanceCorrectionRequest.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
