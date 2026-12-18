@@ -149,7 +149,7 @@ class HomePage extends StatelessWidget {
                 child: Panel(
                   onTap: onTargets,
                   child: _HomeMetric(
-                    label: 'Average visit target',
+                    label: 'Average target achievement',
                     value: '${data.salesPercent}%',
                     fraction: data.salesPercent / 100,
                   ),
