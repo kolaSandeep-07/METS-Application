@@ -271,9 +271,10 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             )
           else
             primary('Approve', () {
-              if (!_navigating &&
-                  widget.data.decide(visit, VisitStatus.approved))
+              if (!_navigating) {
+                widget.data.decide(visit, VisitStatus.approved);
                 _outcome();
+              }
             }),
           const SizedBox(height: 7),
           Row(
