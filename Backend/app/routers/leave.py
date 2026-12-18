@@ -123,7 +123,10 @@ def get_team_leave_requests(
 ):
     team = (
         db.query(Team)
-        .filter(Team.team_lead_user_id == current_user.id)
+        .filter(
+            Team.team_lead_user_id == current_user.id,
+            Team.is_active.is_(True),
+        )
         .first()
     )
 
@@ -156,7 +159,10 @@ def review_leave_request(
 ):
     team = (
         db.query(Team)
-        .filter(Team.team_lead_user_id == current_user.id)
+        .filter(
+            Team.team_lead_user_id == current_user.id,
+            Team.is_active.is_(True),
+        )
         .first()
     )
 

@@ -293,6 +293,19 @@ def get_live_tracking(
             Team.is_active.is_(True),
         )
 
+    # A session can remain marked active if a device loses connectivity during
+    # checkout. Only expose live points for employees with an active attendance
+    # record for the current IST workday.
+    work_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    query = query.join(
+        Attendance,
+        Attendance.employee_id == EmployeeProfile.id,
+    ).filter(
+        Attendance.attendance_date == work_date,
+        Attendance.check_in.isnot(None),
+        Attendance.check_out.is_(None),
+    )
+
     results = query.all()
 
     return [
@@ -331,30 +344,42 @@ def get_tracking_history(
     sessions = (
         db.query(TrackingSession)
         .filter(TrackingSession.employee_id == employee.id)
-        .order_by(TrackingSession.started_at.desc())
+        .order_by(TrackingSession.started_at.desc(), TrackingSession.id.desc())
         .all()
     )
 
     user = db.query(User).filter(User.id == employee.user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="Employee user record not found")
 
     history = []
+    remaining = limit
 
+    # Apply the requested limit across the entire employee history, not once
+    # per session. Select newest sessions first, then return each session's
+    # selected points in chronological order for map playback.
     for session in sessions:
+        if remaining <= 0:
+            break
+
         locations = (
             db.query(GPSLocation)
             .filter(GPSLocation.session_id == session.id)
-            .order_by(GPSLocation.recorded_at.asc())
-            .limit(limit)
+            .order_by(GPSLocation.recorded_at.desc(), GPSLocation.id.desc())
+            .limit(remaining)
             .all()
         )
+        locations.reverse()
+        remaining -= len(locations)
 
-        history.append(
-            TrackingHistoryResponse(
-                employee_id=employee.id,
-                employee_name=user.full_name,
-                session_id=session.id,
-                locations=locations,
+        if locations:
+            history.append(
+                TrackingHistoryResponse(
+                    employee_id=employee.id,
+                    employee_name=user.full_name,
+                    session_id=session.id,
+                    locations=locations,
+                )
             )
-        )
 
     return history
