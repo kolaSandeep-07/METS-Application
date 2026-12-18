@@ -85,6 +85,8 @@ class Visit {
     this.teamLeadComment,
     this.photos = const [],
     this.orderValue,
+    this.customerId,
+    this.retailerId,
     this.history = const [],
   });
 
@@ -102,6 +104,8 @@ class Visit {
   final String? teamLeadComment;
   final List<VisitPhoto> photos;
   final int? orderValue;
+  final int? customerId;
+  final int? retailerId;
   final List<VisitEvent> history;
 
   String get title => area.isEmpty ? outletName : '$outletName, $area';
@@ -131,6 +135,8 @@ class Visit {
     List<VisitPhoto>? photos,
     int? orderValue,
     bool clearOrderValue = false,
+    int? customerId,
+    int? retailerId,
     List<VisitEvent>? history,
   }) {
     return Visit(
@@ -150,6 +156,8 @@ class Visit {
           : (teamLeadComment ?? this.teamLeadComment),
       photos: photos ?? this.photos,
       orderValue: clearOrderValue ? null : (orderValue ?? this.orderValue),
+      customerId: customerId ?? this.customerId,
+      retailerId: retailerId ?? this.retailerId,
       history: history ?? this.history,
     );
   }
@@ -173,6 +181,8 @@ class Visit {
           VisitPhoto(item.toString()),
       ],
       orderValue: int.tryParse(json['order_value']?.toString() ?? ''),
+      customerId: int.tryParse(json['customer_id']?.toString() ?? ''),
+      retailerId: int.tryParse(json['retailer_id']?.toString() ?? ''),
       history: ((json['history'] as List?) ?? const [])
           .whereType<Map>()
           .map(
@@ -215,6 +225,8 @@ class Visit {
       ),
       timeLabel: dateLabel,
       purpose: json['purpose']?.toString() ?? '',
+      customerId: int.tryParse(customerId?.toString() ?? ''),
+      retailerId: int.tryParse(retailerId?.toString() ?? ''),
       notes: json['notes']?.toString() ?? '',
       teamLeadComment: json['rejection_reason']?.toString(),
     );
