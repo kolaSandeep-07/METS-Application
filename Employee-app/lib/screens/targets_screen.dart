@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
-import '../utils/formatters.dart';
 
 class TargetsScreen extends StatefulWidget {
   const TargetsScreen({super.key});
