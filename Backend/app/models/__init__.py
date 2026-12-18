@@ -10,3 +10,4 @@ from app.models.evidence import VisitEvidence
 from app.models.approval import VisitApprovalHistory
 from app.models.target import Target
 from app.models.notification import Notification
+from app.models.face_enrollment import FaceEnrollment
