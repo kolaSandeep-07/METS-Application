@@ -32,8 +32,8 @@ async def _read_image(image: UploadFile) -> bytes:
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Each image must be 5 MB or smaller.")
     signatures = {
-        "image/jpeg": (data.startswith(b"\xff\\xd8\\xff"),),
-        "image/png": (data.startswith(b"\x89PNG\r\n\\x1a\n"),),
+        "image/jpeg": (data.startswith(b"\xff\xd8\xff"),),
+        "image/png": (data.startswith(b"\x89PNG\r\n\x1a\n"),),
         "image/webp": (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",),
     }
     if not signatures[image.content_type][0]:
