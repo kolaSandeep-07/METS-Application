@@ -30,6 +30,17 @@ team_lead_only = require_roles("team_lead")
 all_roles = require_roles("admin", "employee", "team_lead")
 
 
+def month_bounds(month: str):
+    year, month_number = map(int, month.split("-"))
+    start = date(year, month_number, 1)
+    end = (
+        date(year + 1, 1, 1)
+        if month_number == 12
+        else date(year, month_number + 1, 1)
+    )
+    return start, end
+
+
 def get_employee(db: Session, user_id: int):
     return db.query(EmployeeProfile).filter(
         EmployeeProfile.user_id == user_id
@@ -276,6 +287,9 @@ def list_targets(
 # Employee views their own targets
 @router.get("/my", response_model=list[TargetResponse])
 def my_targets(
+    month: str | None = Query(default=None, pattern=r"^\\d{4}-(0[1-9]|1[0-2])$"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(employee_only)
 ):
@@ -287,8 +301,8 @@ def my_targets(
             detail="Employee profile not found"
         )
 
-    return db.query(Target).filter(
-        Target.is_active == True,
+    query = db.query(Target).filter(
+        Target.is_active.is_(True),
         (
             (Target.assignment_type == "employee")
             & (Target.employee_id == employee.id)
@@ -296,12 +310,22 @@ def my_targets(
             (Target.assignment_type == "team")
             & (Target.team_id == employee.team_id)
         )
-    ).order_by(Target.start_date.desc()).all()
+    )
+    if month:
+        month_start, month_end = month_bounds(month)
+        query = query.filter(
+            Target.start_date < month_end,
+            Target.end_date >= month_start,
+        )
+    return query.order_by(Target.start_date.desc()).offset(skip).limit(limit).all()
 
 
 # Team Lead views targets assigned to their team and employees
 @router.get("/team", response_model=list[TargetResponse])
 def team_targets(
+    month: str | None = Query(default=None, pattern=r"^\\d{4}-(0[1-9]|1[0-2])$"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(team_lead_only)
 ):
@@ -317,8 +341,8 @@ def team_targets(
         EmployeeProfile.team_id == team.id
     )
 
-    return db.query(Target).filter(
-        Target.is_active == True,
+    query = db.query(Target).filter(
+        Target.is_active.is_(True),
         (
             (Target.assignment_type == "team")
             & (Target.team_id == team.id)
@@ -326,7 +350,14 @@ def team_targets(
             (Target.assignment_type == "employee")
             & (Target.employee_id.in_(employee_ids))
         )
-    ).order_by(Target.start_date.desc()).all()
+    )
+    if month:
+        month_start, month_end = month_bounds(month)
+        query = query.filter(
+            Target.start_date < month_end,
+            Target.end_date >= month_start,
+        )
+    return query.order_by(Target.start_date.desc()).offset(skip).limit(limit).all()
 
 
 # Get one target with access control
