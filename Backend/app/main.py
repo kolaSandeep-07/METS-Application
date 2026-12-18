@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException, status
 from app.routers import auth
 from app.core.dependencies import get_current_user
 from app.models.user import User
@@ -17,7 +17,8 @@ from app.routers import performance
 from app.routers import notifications
 from app.routers import face_verification
 from app.routers import audit_logs
-from app.database import SessionLocal
+from sqlalchemy import text
+from app.database import SessionLocal, engine
 from app.core.security import decode_access_token
 from app.models.audit_log import AuditLog
 from app.routers import visit_history
@@ -97,8 +98,30 @@ def home():
 
 @app.get("/health")
 def health_check():
+    """Liveness probe: confirms the API process is responding."""
     return {
         "status": "healthy"
+    }
+
+
+@app.get("/health/ready")
+def readiness_check():
+    """Readiness probe: confirms the application can reach PostgreSQL."""
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "status": "not_ready",
+                "database": "unavailable",
+            },
+        )
+
+    return {
+        "status": "ready",
+        "database": "connected",
     }
 
 app.include_router(auth.router)
