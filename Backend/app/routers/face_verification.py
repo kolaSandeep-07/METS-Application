@@ -6,7 +6,7 @@ create or modify attendance without server-side verification.
 """
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db, require_roles
@@ -31,6 +31,13 @@ async def _read_image(image: UploadFile) -> bytes:
         raise HTTPException(status_code=400, detail="Uploaded image is empty.")
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Each image must be 5 MB or smaller.")
+    signatures = {
+        "image/jpeg": (data.startswith(b"\\xff\\xd8\\xff"),),
+        "image/png": (data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),),
+        "image/webp": (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",),
+    }
+    if not signatures[image.content_type][0]:
+        raise HTTPException(status_code=415, detail="Image content does not match the declared file type.")
     return data
 
 
@@ -178,11 +185,19 @@ def get_active_face_attendance(
 
 @router.get("/enrollments")
 def list_face_enrollments(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin")),
 ):
     """List enrollment metadata only; never expose biometric templates."""
-    rows = db.query(FaceEnrollment).order_by(FaceEnrollment.created_at.desc()).all()
+    rows = (
+        db.query(FaceEnrollment)
+        .order_by(FaceEnrollment.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
     return [
         {
             "id": row.id,
@@ -196,6 +211,32 @@ def list_face_enrollments(
         for row in rows
     ]
 
+
+@router.get("/enrollments/{employee_user_id}")
+def get_face_enrollment(
+    employee_user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    """Return one employee enrollment record without exposing its template."""
+    row = (
+        db.query(FaceEnrollment)
+        .filter(FaceEnrollment.employee_user_id == employee_user_id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Face enrollment not found.")
+    return {
+        "id": row.id,
+        "employee_user_id": row.employee_user_id,
+        "template_version": row.template_version,
+        "consent_at": row.consent_at,
+        "enrolled_by": row.enrolled_by,
+        "is_active": row.is_active,
+        "has_encrypted_template": bool(row.template_ciphertext),
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
 
 @router.post("/enrollments/{employee_user_id}/revoke")
 def revoke_face_enrollment(
