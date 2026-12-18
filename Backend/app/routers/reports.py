@@ -77,7 +77,7 @@ def get_date_range(
 
 def safe_csv_text(value):
     text_value = "" if value is None else str(value)
-    if text_value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+    if text_value.startswith(("=", "+", "-", "@", "\t", "\r")):
         return "'" + text_value
     return text_value
 
