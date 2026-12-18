@@ -200,7 +200,11 @@ class Visit {
   }
 
   /// Converts the actual FastAPI VisitResponse.
-  factory Visit.fromBackendJson(Map<String, dynamic> json) {
+  factory Visit.fromBackendJson(
+    Map<String, dynamic> json, {
+    String? customerName,
+    String? retailerName,
+  }) {
     final customerId = json['customer_id'];
     final retailerId = json['retailer_id'];
 
@@ -215,9 +219,9 @@ class Visit {
           '${visitDate.year}';
 
     final partyName = customerId != null
-        ? 'Customer #$customerId'
+        ? (customerName?.isNotEmpty == true ? customerName! : 'Customer #$customerId')
         : retailerId != null
-            ? 'Retailer #$retailerId'
+            ? (retailerName?.isNotEmpty == true ? retailerName! : 'Retailer #$retailerId')
             : 'Unassigned visit';
 
     return Visit(
