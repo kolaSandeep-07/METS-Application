@@ -1,12 +1,59 @@
-"""Face verification API.
+"""METS face verification API contract.
 
-This endpoint is a fail-closed integration contract only. It does not store
-biometric images or claim a match until a real provider is configured.
+Recognition and liveness are deliberately fail-closed until a real provider is
+configured. These endpoints never accept a client-side "matched" flag and never
+create or modify attendance without server-side verification.
 """
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from app.core.dependencies import get_current_user
+from sqlalchemy.orm import Session
+
+from app.core.dependencies import get_current_user, get_db, require_roles
+from app.models.attendance import Attendance
+from app.models.employee import EmployeeProfile
+from app.models.user import User
 
 router = APIRouter(prefix="/face", tags=["Face Verification"])
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+async def _read_image(image: UploadFile) -> bytes:
+    if image.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Upload a JPEG, PNG, or WEBP image.",
+        )
+    data = await image.read(MAX_IMAGE_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Each image must be 5 MB or smaller.")
+    return data
+
+
+def _provider_unavailable():
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=(
+            "Face recognition and liveness provider is not configured. "
+            "No biometric verification was performed; no attendance was changed."
+        ),
+    )
+
+
+def _employee_for_user(db: Session, user_id: int) -> EmployeeProfile:
+    employee = (
+        db.query(EmployeeProfile)
+        .filter(
+            EmployeeProfile.user_id == user_id,
+            EmployeeProfile.is_active.is_(True),
+        )
+        .first()
+    )
+    if not employee:
+        raise HTTPException(status_code=404, detail="Active employee profile not found.")
+    return employee
 
 
 @router.get("/status")
@@ -14,39 +61,113 @@ def face_verification_status():
     return {
         "enabled": False,
         "provider_configured": False,
-        "message": "Face verification is not configured yet."
+        "recognition": "not_configured",
+        "liveness": "not_configured",
+        "message": "Face verification is disabled until a recognition and liveness provider is configured.",
     }
+
+
+@router.post("/enrollment/initiate")
+def initiate_face_enrollment(
+    current_user: User = Depends(require_roles("admin")),
+):
+    """Admin-only enrollment initiation contract; no biometric data is stored."""
+    return {
+        "status": "provider_required",
+        "employee_user_id_required": True,
+        "consent_required": True,
+        "message": "Configure a biometric provider before enrollment can begin.",
+    }
+
+
+@router.post("/enrollment/complete")
+async def complete_face_enrollment(
+    employee_user_id: int,
+    consent: bool,
+    reference_image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    if not consent:
+        raise HTTPException(status_code=400, detail="Explicit employee consent is required.")
+    _employee_for_user(db, employee_user_id)
+    await _read_image(reference_image)
+    _provider_unavailable()
+
+
+@router.post("/challenges")
+def create_face_challenge(
+    current_user: User = Depends(get_current_user),
+):
+    """Challenge issuance is disabled until challenge-bound liveness is available."""
+    _provider_unavailable()
 
 
 @router.post("/verify")
 async def verify_face(
     reference_image: UploadFile = File(...),
     selfie_image: UploadFile = File(...),
-    current_user=Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    # Read only to enforce upload limits; never persist raw biometric images.
-    max_bytes = 5 * 1024 * 1024
-    for image in (reference_image, selfie_image):
-        if image.content_type not in {"image/jpeg", "image/png", "image/webp"}:
-            raise HTTPException(
-                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail="Upload a JPEG, PNG, or WEBP image."
-            )
-        content = await image.read(max_bytes + 1)
-        if len(content) > max_bytes:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail="Each image must be 5 MB or smaller."
-            )
-        if not content:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Uploaded image is empty."
-            )
+    await _read_image(reference_image)
+    await _read_image(selfie_image)
+    _provider_unavailable()
 
-    # Fail closed: no provider is configured, so no attendance/login decision
-    # can be based on this request.
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="Face verification is not configured. No match was performed."
+
+@router.post("/attendance/check-in")
+async def face_check_in(
+    latitude: float,
+    longitude: float,
+    challenge_id: str,
+    selfie_image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("employee")),
+):
+    _employee_for_user(db, current_user.id)
+    await _read_image(selfie_image)
+    # Do not call the existing check-in route or write an Attendance row until
+    # a server-side face match AND liveness result have both passed.
+    _provider_unavailable()
+
+
+@router.post("/attendance/check-out")
+async def face_check_out(
+    latitude: float,
+    longitude: float,
+    challenge_id: str,
+    selfie_image: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("employee")),
+):
+    _employee_for_user(db, current_user.id)
+    await _read_image(selfie_image)
+    # Existing attendance remains untouched unless provider verification passes.
+    _provider_unavailable()
+
+
+@router.get("/attendance/active")
+def get_active_face_attendance(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("employee")),
+):
+    employee = _employee_for_user(db, current_user.id)
+    today = datetime.now().astimezone().date()
+    record = (
+        db.query(Attendance)
+        .filter(
+            Attendance.employee_id == employee.id,
+            Attendance.attendance_date == today,
+        )
+        .first()
     )
+    if not record:
+        return {"active": False, "attendance": None}
+    return {
+        "active": bool(record.check_in and not record.check_out),
+        "attendance": {
+            "id": record.id,
+            "attendance_date": record.attendance_date,
+            "check_in": record.check_in,
+            "check_out": record.check_out,
+        },
+    }
