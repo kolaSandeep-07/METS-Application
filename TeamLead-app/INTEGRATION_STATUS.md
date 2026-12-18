@@ -10,6 +10,7 @@ The Team Lead Flutter client is being connected to the existing METS API. All en
 - Session identity through `GET /auth/me`.
 - Assigned employee roster through `GET /team-leads/me/employees`.
 - Team attendance records and summary through `GET /team-leads/attendance` and `GET /team-leads/attendance-summary`.
+- Team leave requests through `GET /leaves/team-requests`; approved leave covering today is distinguished from absence in the roster.
 - Team visit history through `GET /visit-history/team`.
 - Visit approval, rejection and correction through:
   - `POST /approvals/{visit_id}/approve`
