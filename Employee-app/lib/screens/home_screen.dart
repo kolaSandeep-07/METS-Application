@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/attendance.dart';
 import '../models/visit.dart';
 import '../services/attendance_store.dart';
+import '../services/api_service.dart';
 import '../services/employee_profile_store.dart';
-import '../services/mock_data.dart';
 import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -94,6 +94,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildPage(List<Visit> visits) {
     final attention = visits.where((v) => v.needsAttention).toList();
+    final now = DateTime.now();
+    final visitsToday = visits.where((v) => v.visitDate != null && v.visitDate!.year == now.year && v.visitDate!.month == now.month && v.visitDate!.day == now.day).length;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -134,13 +136,13 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const IntrinsicHeight(
+              IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: _VisitsTodayCard()),
-                    SizedBox(width: 12),
-                    Expanded(child: _MonthlyTargetCard()),
+                    Expanded(child: _VisitsTodayCard(count: visitsToday)),
+                    const SizedBox(width: 12),
+                    const Expanded(child: _MonthlyTargetCard()),
                   ],
                 ),
               ),
@@ -414,61 +416,77 @@ class _CheckInCard extends StatelessWidget {
 }
 
 class _VisitsTodayCard extends StatelessWidget {
-  const _VisitsTodayCard();
+  const _VisitsTodayCard({required this.count});
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     return _StatCard(
       title: 'Visits today',
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '${MockData.visitsDoneToday} ',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            TextSpan(
-              text: '/ ${MockData.visitsPlannedToday} planned',
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-          ],
-        ),
+      child: Text(
+        '$count',
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
       ),
     );
   }
 }
 
-class _MonthlyTargetCard extends StatelessWidget {
+class _MonthlyTargetCard extends StatefulWidget {
   const _MonthlyTargetCard();
 
   @override
-  Widget build(BuildContext context) {
-    final percent = MockData.salesTarget.progress;
+  State<_MonthlyTargetCard> createState() => _MonthlyTargetCardState();
+}
 
+class _MonthlyTargetCardState extends State<_MonthlyTargetCard> {
+  double? _progress;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await ApiService.instance.getMyPerformance();
+      final items = (data['performance'] as List?) ?? const [];
+      final supported = items.whereType<Map>().where((item) =>
+        item['calculation_available'] == true &&
+        item['achievement_percentage'] != null
+      ).toList();
+      if (!mounted) return;
+      setState(() {
+        _progress = supported.isEmpty
+            ? null
+            : (num.parse(supported.first['achievement_percentage'].toString()) / 100)
+                .clamp(0.0, 1.0).toDouble();
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = _progress;
     return _StatCard(
-      title: 'Monthly target',
+      title: 'Target achievement',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${(percent * 100).round()}%',
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
+            _loading ? 'Loading...' : percent == null ? 'Not available' : '${(percent * 100).round()}%',
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: percent,
-              minHeight: 6,
-              color: AppColors.accent,
-              backgroundColor: AppColors.cardBorder,
-            ),
+          LinearProgressIndicator(
+            value: percent,
+            minHeight: 6,
+            color: AppColors.accent,
+            backgroundColor: AppColors.cardBorder,
           ),
         ],
       ),
