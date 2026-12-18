@@ -79,7 +79,7 @@ class TeamLeadApiService {
     return data;
   }
   Future<String> _token() async {
-    final token = await _storage.read(key:'team_lead_access_token');
+    final token = await _storage.read(key:'access_token') ?? await _storage.read(key:'team_lead_access_token');
     if (token == null || token.isEmpty) throw const TeamLeadApiException('Session expired. Please log in again.');
     return token;
   }
@@ -94,7 +94,6 @@ class TeamLeadApiService {
     return fallback;
   }
   Future<void> logout() async {
-    await _storage.delete(key:'team_lead_access_token');
-    await _storage.delete(key:'team_lead_user');
+    await _storage.deleteAll();
   }
 }
