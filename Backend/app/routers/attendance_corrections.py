@@ -62,6 +62,7 @@ def request_correction(
         reason=data.reason.strip(),
     )
     db.add(correction)
+    db.flush()
     team = db.query(Team).filter(
         Team.id == profile.team_id,
         Team.is_active.is_(True),
