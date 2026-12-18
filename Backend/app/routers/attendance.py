@@ -11,6 +11,7 @@ from app.models.user import User
 from app.models.employee import EmployeeProfile
 from app.models.attendance import Attendance
 from app.models.gps_tracking import TrackingSession
+from app.core.face_verification import get_face_provider
 from app.schemas.attendance import (
     AttendanceActionRequest,
     AttendanceResponse,
@@ -61,6 +62,9 @@ def check_in(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("employee"))
 ):
+    # Do not allow the legacy attendance endpoint to bypass mandatory face + liveness verification.
+    # This raises HTTP 503 until a real provider is configured; no attendance is written.
+    get_face_provider()
     employee = get_employee_profile(db, current_user.id)
 
     now = datetime.now(timezone.utc)
@@ -129,6 +133,8 @@ def check_out(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("employee"))
 ):
+    # Do not allow checkout to bypass mandatory face + liveness verification.
+    get_face_provider()
     employee = get_employee_profile(db, current_user.id)
 
     today = datetime.now(
