@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'field_work.dart';
-import 'field_work_data.dart';
 import 'models.dart';
 import 'reviews.dart';
 import 'ui.dart';
@@ -21,10 +19,8 @@ class HomePage extends StatelessWidget {
     required this.onMap,
     required this.onTargets,
     required this.onPayroll,
-    required this.fieldWork,
   });
   final FieldForceData data;
-  final FieldWorkData fieldWork;
   final VoidCallback onReviews, onMap, onTargets, onPayroll;
 
   @override
