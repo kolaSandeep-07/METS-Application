@@ -109,3 +109,9 @@ The backend has a passing reported CI baseline, but this is **not a production-r
 - GitHub Actions Backend CI passed on commit `8048d89434f2067f025b375292b079aca3117beb`: compilation succeeded and 42 tests passed. [CI run 107](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336466611).
 
 These results verify the automated backend checks only. They do not verify PostgreSQL migrations, production object storage, live face/liveness verification, frontend integration or end-to-end behavior.
+
+
+## Latest regression result — 18 December 2026
+
+- Visit schema tests now cover exactly-one-party validation, purpose length, update payload restrictions, meaningful rejection reasons, and positive customer/retailer identifiers.
+- Latest verified Backend CI: commit `ba36844dc964a56ae07d7da264c4c630b2bee4a7`, compilation passed, 48 tests passed, 2 non-failing deprecation warnings. [CI run 113](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336762874).
