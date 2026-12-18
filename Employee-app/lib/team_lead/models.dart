@@ -131,8 +131,8 @@ class FieldForceData extends ChangeNotifier {
         final onApprovedLeave = leaveRecords.any((leave) =>
           _int(leave['employee_id']) == profileId &&
           leave['status'] == 'approved' &&
-          (leave['start_date']?.toString() ?? '9999') <= dateKey &&
-          (leave['end_date']?.toString() ?? '0000') >= dateKey,
+          (DateTime.tryParse(leave['start_date']?.toString() ?? '')?.compareTo(DateTime.parse(dateKey)) ?? 1) <= 0 &&
+          (DateTime.tryParse(leave['end_date']?.toString() ?? '')?.compareTo(DateTime.parse(dateKey)) ?? -1) >= 0,
         );
         final status = checkIn != null
             ? Attendance.present
