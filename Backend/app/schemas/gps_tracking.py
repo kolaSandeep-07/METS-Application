@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 
 class GPSLocationRequest(BaseModel):
@@ -10,6 +10,13 @@ class GPSLocationRequest(BaseModel):
     accuracy: Optional[float] = Field(default=None, ge=0)
     speed: Optional[float] = Field(default=None, ge=0)
     recorded_at: Optional[datetime] = None
+
+    @field_validator("recorded_at")
+    @classmethod
+    def require_timezone_for_offline_sync(cls, value):
+        if value is not None and value.tzinfo is None:
+            raise ValueError("recorded_at must include a timezone offset")
+        return value
 
 
 class GPSLocationResponse(BaseModel):
