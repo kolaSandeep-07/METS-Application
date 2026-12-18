@@ -522,7 +522,7 @@ class EmployeePage extends StatelessWidget {
                 title('Visit performance', size: 14),
                 Text('${employee.performance}% achievement on calculated visit targets'),
                 const SizedBox(height: 8),
-                LinearProgressIndicator(value: (employee.performance / 100).clamp(0, 1)),
+                LinearProgressIndicator(value: (employee.performance / 100).clamp(0.0, 1.0).toDouble()),
               ],
             ),
           ),
