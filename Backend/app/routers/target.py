@@ -206,9 +206,13 @@ def create_target(
     current_user: User = Depends(admin_only)
 ):
     if data.assignment_type == "employee":
-        employee = db.query(EmployeeProfile).filter(
+        employee = db.query(EmployeeProfile).join(
+            User, User.id == EmployeeProfile.user_id
+        ).filter(
             EmployeeProfile.id == data.employee_id,
-            EmployeeProfile.is_active == True
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         ).first()
 
         if not employee:
@@ -245,9 +249,12 @@ def create_target(
         recipient_ids = [
             employee.id
             for employee in db.query(EmployeeProfile)
+            .join(User, User.id == EmployeeProfile.user_id)
             .filter(
                 EmployeeProfile.team_id == target.team_id,
-                EmployeeProfile.is_active.is_(True)
+                EmployeeProfile.is_active.is_(True),
+                User.is_active.is_(True),
+                User.role == "employee",
             )
             .all()
         ]
