@@ -1,11 +1,12 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { api, clearAdminSession, getAdminSession, saveAdminSession, type AdminUser, type DashboardSummary } from './api'
 import { Activity, ArrowDownRight, ArrowRight, Bell, BriefcaseBusiness, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck, Clock3, Download, Ellipsis, FileBarChart, Gauge, LayoutDashboard, MapPin, Menu, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Users, Wallet, X } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 type Page = 'Dashboard' | 'Employees' | 'Teams & Territories' | 'Attendance & Leave' | 'Live Tracking' | 'Field Visits' | 'Targets' | 'Performance' | 'Salary & Incentives' | 'Payroll' | 'Reports' | 'Notifications' | 'Audit Logs' | 'Settings' | 'My Profile'
-type Employee = { name: string; id: string; role: string; team: string; location: string; status: string; lead: string; joined: string; face: string; email?: string; phone?: string }
-type TeamRecord = { name: string; lead: string; members: string; territories: string; schedule: string; status: string }
-type EmployeeFormValues = { name: string; email: string; phone: string; role: string; team: string; lead: string }
+type Employee = { name: string; id: string; role: string; team: string; location: string; status: string; lead: string; joined: string; face: string; email?: string; phone?: string; apiId?: number; userId?: number; employeeCode?: string }
+type TeamRecord = { name: string; lead: string; members: string; territories: string; schedule: string; status: string; apiId?: number; teamLeadUserId?: number }
+type EmployeeFormValues = { name: string; email: string; phone: string; role: string; team: string; lead: string; employeeCode: string; password: string }
 type TeamFormValues = { name: string; lead: string; territories: string; schedule: string }
 const employees: Employee[] = [
   { name: 'Anita Sharma', id: 'EMP-1042', role: 'Market Executive', team: 'Chennai North · Zone 3', location: 'Chennai, India', status: 'Active', lead: 'R. Kumar', joined: '12 Mar 2024', face: 'AS' },
@@ -28,22 +29,53 @@ const teams = [{ name: 'Chennai North', lead: 'R. Kumar', present: '34/38', visi
 const initialTeamDirectory: TeamRecord[] = [{ name: 'Chennai North', lead: 'R. Kumar', members: '38', territories: 'Zones 1–4', schedule: 'Mon–Sat 9:30–18:30', status: 'Active' }, { name: 'Chennai South', lead: 'P. Menon', members: '31', territories: 'Zones 5–8', schedule: 'Mon–Sat 9:30–18:30', status: 'Active' }, { name: 'Bengaluru East', lead: 'S. Iyer', members: '33', territories: 'Zones 1–3', schedule: 'Mon–Fri 10:00–19:00', status: 'Active' }, { name: 'Hyderabad', lead: 'A. Reddy', members: '35', territories: 'Zones 1–5', schedule: 'Mon–Sat 9:30–18:30', status: 'Active' }, { name: 'Pune (pilot)', lead: '—', members: '0', territories: '—', schedule: '—', status: 'No lead' }]
 
 function App() {
-  const [loggedIn, setLoggedIn] = useState(true)
+  const [loggedIn, setLoggedIn] = useState(false)
+  const [adminUser, setAdminUser] = useState<AdminUser | null>(null)
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null)
+  const [apiLoading, setApiLoading] = useState(false)
+  const [apiError, setApiError] = useState('')
   const [page, setPage] = useState<Page>('Dashboard')
-  const [employeeData, setEmployeeData] = useState<Employee[]>(employees)
-  const [teamDirectory, setTeamDirectory] = useState<TeamRecord[]>(initialTeamDirectory)
+  const [employeeData, setEmployeeData] = useState<Employee[]>([])
+  const [teamDirectory, setTeamDirectory] = useState<TeamRecord[]>([])
   const [dialog, setDialog] = useState<'employee' | 'team' | null>(null)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
   const [period, setPeriod] = useState('Today')
   const [notice, setNotice] = useState('')
-  const [selected, setSelected] = useState<Employee | null>(employees[0])
+  const [selected, setSelected] = useState<Employee | null>(null)
   const [tab, setTab] = useState('All visits')
   const [filter, setFilter] = useState('All status')
   const [unread, setUnread] = useState(7)
-  const [toggles, setToggles] = useState<Record<string, boolean>>({ 'Tracking consent': true, 'Geofence alerts': false, 'In-app camera only': true })
+  const [toggles, setToggles] = useState<Record<string, boolean>>({})
   const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2600) }
+  const loadAdminData = async () => {
+    setApiLoading(true); setApiError('')
+    try {
+      const [summary, rawEmployees, rawTeams] = await Promise.all([
+        api.get<DashboardSummary>('/admin/dashboard-summary'),
+        api.get<any[]>('/admin/employees?skip=0&limit=200'),
+        api.get<any[]>('/admin/teams'),
+      ])
+      setDashboardSummary(summary)
+      setEmployeeData(rawEmployees.map((e: any) => ({ name:e.full_name, id:e.employee_code, employeeCode:e.employee_code, role:'Market Executive', team:e.territory || 'Unassigned', location:e.territory || '—', status:e.is_active?'Active':'Inactive', lead:'—', joined:'—', face:(e.full_name || '?').split(/\\s+/).map((p:string)=>p[0]).join('').slice(0,2).toUpperCase(), email:e.email, phone:e.mobile, apiId:e.id, userId:e.user_id })))
+      setTeamDirectory(rawTeams.map((t: any) => ({ name:t.team_name, lead:String(t.team_lead_user_id ?? 'Unassigned'), members:'—', territories:t.territory || '—', schedule:'—', status:t.is_active?'Active':'Inactive', apiId:t.id, teamLeadUserId:t.team_lead_user_id })))
+    } catch (error) { const message = error instanceof Error ? error.message : 'Unable to load admin data'; setApiError(message); notify(message) }
+    finally { setApiLoading(false) }
+  }
+  useEffect(() => {
+    const token = getAdminSession()
+    if (!token) return
+    api.get<AdminUser>('/auth/me').then(user => {
+      if (user.role !== 'admin') throw new Error('This dashboard is for admin accounts only.')
+      setAdminUser(user); setLoggedIn(true); void loadAdminData()
+    }).catch(() => { clearAdminSession(); setLoggedIn(false) })
+  }, [])
+  const signIn = async (email:string, password:string) => {
+    const result = await api.post<{access_token:string;user:AdminUser}>('/auth/login',{email,password})
+    if (result.user.role !== 'admin') throw new Error('This dashboard is for admin accounts only.')
+    saveAdminSession(result.access_token); setAdminUser(result.user); setLoggedIn(true); await loadAdminData()
+  }
   const go = (next: Page) => { setPage(next); setMobileNav(false) }
   const filtered = useMemo(() => employeeData.filter(e => `${e.name} ${e.id} ${e.team} ${e.role}`.toLowerCase().includes(query.toLowerCase()) && (filter === 'All status' || e.status === filter)), [employeeData, query, filter])
   const act = (label: string) => notify(`${label} is ready to connect to your workspace.`)
@@ -60,15 +92,15 @@ function App() {
     setDialog(null)
     notify(`${values.name} was created.`)
   }
-  if (!loggedIn) return <SignIn onSignIn={() => setLoggedIn(true)} />
+  if (!loggedIn) return <SignIn onSignIn={signIn} />
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <div className="brand"><div className="mets-logo">METS</div><div><b>Admin Console</b><span>Market Exec Tracking</span></div><button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={18}/></button></div>
       <nav className="nav">{sections.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => { const Icon = item.icon; return <button key={item.name} className={`nav-item ${page === item.name ? 'active' : ''}`} onClick={() => go(item.name)}><Icon size={17}/><span>{item.name}</span>{item.name === 'Field Visits' && <em>233</em>}</button> })}</div>)}</nav>
-      <div className="sidebar-bottom"><button className="help-card" onClick={() => act('Help center')}><CircleHelp size={18}/><span><b>Need a hand?</b><small>Visit the help center</small></span><ArrowRight size={15}/></button><div className="profile-controls"><button className="profile" onClick={() => go('My Profile')}><div className="profile-avatar">PA</div><span><b>Priya Admin</b><small>Administrator</small></span></button><button className="profile-more" aria-label="Profile menu" aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen(open => !open)}><Ellipsis size={19}/></button>{profileMenuOpen && <div className="profile-menu"><button onClick={logOut}>Log out</button></div>}</div></div>
+      <div className="sidebar-bottom"><button className="help-card" onClick={() => act('Help center')}><CircleHelp size={18}/><span><b>Need a hand?</b><small>Visit the help center</small></span><ArrowRight size={15}/></button><div className="profile-controls"><button className="profile" onClick={() => go('My Profile')}><div className="profile-avatar">{(adminUser?.full_name || 'AD').slice(0,2).toUpperCase()}</div><span><b>{adminUser?.full_name || 'Administrator'}</b><small>Administrator</small></span></button><button className="profile-more" aria-label="Profile menu" aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen(open => !open)}><Ellipsis size={19}/></button>{profileMenuOpen && <div className="profile-menu"><button onClick={logOut}>Log out</button></div>}</div></div>
     </aside>{mobileNav && <button className="scrim" aria-label="Close navigation" onClick={() => setMobileNav(false)}/>}
-    <main className="main-area"><header className="topbar"><div className="crumb"><button className="mobile-menu icon-button" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button><div className="global-search"><Search size={17}/><input aria-label="Search employees, visits, teams" placeholder="Search employees, visits, teams..." value={query} onChange={e => setQuery(e.target.value)}/><kbd>/</kbd></div></div><div className="top-actions"><button className="org-button" onClick={() => act('Organization switcher')}>Org: Default company <ChevronDown size={14}/></button><button className="bell-button" onClick={() => { setUnread(unread ? 0 : 7); go('Notifications') }}>Bell <span>{unread}</span></button><button className="admin-avatar admin-avatar-button" aria-label="Open my profile" onClick={() => go('My Profile')}>PA</button><button className="admin-name admin-profile-link" onClick={() => go('My Profile')}><b>Priya Admin</b><small>Administrator</small></button><button className="btn btn-small" onClick={logOut}>Log out</button></div></header>
-      <div className="page-content">{page === 'Dashboard' ? <Dashboard period={period} setPeriod={setPeriod} go={go} act={act}/> : <Module page={page} rows={filtered} teams={teamDirectory} teamLeads={employeeData.filter(employee => employee.role === 'Team Lead')} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} selected={selected} setSelected={setSelected} tab={tab} setTab={setTab} toggles={toggles} setToggles={setToggles} act={act} go={go} onAddEmployee={() => setDialog('employee')} onCreateTeam={() => setDialog('team')}/>}<footer className="footer"><span>© 2026 METS · Market Exec Tracking</span><span>All systems operational <i className="live-dot"/> <button onClick={() => act('Help center')}>Help center</button></span></footer></div>
+    <main className="main-area"><header className="topbar"><div className="crumb"><button className="mobile-menu icon-button" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button><div className="global-search"><Search size={17}/><input aria-label="Search employees, visits, teams" placeholder="Search employees, visits, teams..." value={query} onChange={e => setQuery(e.target.value)}/><kbd>/</kbd></div></div><div className="top-actions"><button className="org-button" onClick={() => act('Organization switcher')}>Org: Default company <ChevronDown size={14}/></button><button className="bell-button" onClick={() => { setUnread(unread ? 0 : 7); go('Notifications') }}>Bell <span>{unread}</span></button><button className="admin-avatar admin-avatar-button" aria-label="Open my profile" onClick={() => go('My Profile')}>{(adminUser?.full_name || 'AD').slice(0,2).toUpperCase()}</button><button className="admin-name admin-profile-link" onClick={() => go('My Profile')}><b>{adminUser?.full_name || 'Administrator'}</b><small>Administrator</small></button><button className="btn btn-small" onClick={logOut}>Log out</button></div></header>
+      <div className="page-content">{apiError && <div className="detail-note">API: {apiError}</div>}{apiLoading && <div className="detail-note">Loading live dashboard data…</div>}{page === 'Dashboard' ? <Dashboard period={period} setPeriod={setPeriod} go={go} act={act} summary={dashboardSummary}/> : <Module page={page} rows={filtered} teams={teamDirectory} teamLeads={employeeData.filter(employee => employee.role === 'Team Lead')} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} selected={selected} setSelected={setSelected} tab={tab} setTab={setTab} toggles={toggles} setToggles={setToggles} act={act} go={go} onAddEmployee={() => setDialog('employee')} onCreateTeam={() => setDialog('team')}/>}<footer className="footer"><span>© 2026 METS · Market Exec Tracking</span><span>All systems operational <i className="live-dot"/> <button onClick={() => act('Help center')}>Help center</button></span></footer></div>
     </main>{dialog === 'employee' && <EmployeeDialog teams={teamDirectory} teamLeads={employeeData.filter(employee => employee.role === 'Team Lead')} onClose={() => setDialog(null)} onSubmit={createEmployee} />}{dialog === 'team' && <TeamDialog teamLeads={employeeData.filter(employee => employee.role === 'Team Lead')} onClose={() => setDialog(null)} onSubmit={createTeam} />}{notice && <div className="toast"><Check size={16}/>{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={14}/></button></div>}
   </div>
 }
@@ -81,11 +113,11 @@ function EmployeeDialog({ teams, teamLeads, onClose, onSubmit }: { teams: TeamRe
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    onSubmit({ name: String(form.get('name')).trim(), email: String(form.get('email')).trim(), phone: String(form.get('phone')).trim(), role: String(form.get('role')), team: String(form.get('team')), lead: String(form.get('lead') || '—') })
+    onSubmit({ name: String(form.get('name')).trim(), email: String(form.get('email')).trim(), phone: String(form.get('phone')).trim(), role: String(form.get('role')), team: String(form.get('team')), lead: String(form.get('lead') || '—'), employeeCode:String(form.get('employeeCode')).trim(), password:String(form.get('password')) })
   }
   return <DialogFrame title="Add employee" description="Add the employee profile and assign their role and team." onClose={onClose}>
     <form className="dialog-form" onSubmit={submit}>
-      <div className="dialog-fields"><label>Full name<input className="control" name="name" placeholder="e.g. Kavya Patel" autoFocus required /></label><label>Work email<input className="control" name="email" type="email" placeholder="name@company.com" required /></label><label>Phone number<input className="control" name="phone" type="tel" placeholder="+91 98765 43210" /></label><label>Role<select className="control" name="role" defaultValue="Market Executive"><option>Market Executive</option><option>Team Lead</option></select></label><label>Team<select className="control" name="team" defaultValue={teams[0]?.name || ''} required>{teams.map(team => <option key={team.name}>{team.name}</option>)}</select></label><label>Reports to<select className="control" name="lead" defaultValue=""><option value="">Unassigned</option>{teamLeads.map(lead => <option key={lead.id} value={lead.name}>{lead.name}</option>)}</select></label></div>
+      <div className="dialog-fields"><label>Full name<input className="control" name="name" placeholder="e.g. Kavya Patel" autoFocus required /></label><label>Work email<input className="control" name="email" type="email" placeholder="name@company.com" required /></label><label>Employee code<input className="control" name="employeeCode" required placeholder="e.g. METS-1001" /></label><label>Initial password<input className="control" name="password" type="password" minLength={8} required /></label><label>Phone number<input className="control" name="phone" type="tel" placeholder="+91 98765 43210" /></label><label>Role<input className="control" value="Market Executive" readOnly /></label><label>Team<select className="control" name="team" defaultValue={teams[0]?.name || ''} required>{teams.map(team => <option key={team.name}>{team.name}</option>)}</select></label><label>Reports to<select className="control" name="lead" defaultValue=""><option value="">Unassigned</option>{teamLeads.map(lead => <option key={lead.id} value={lead.name}>{lead.name}</option>)}</select></label></div>
       <div className="dialog-actions"><button className="btn" type="button" onClick={onClose}>Cancel</button><button className="btn btn-primary" type="submit"><Plus size={15}/>Create employee</button></div>
     </form>
   </DialogFrame>
@@ -105,10 +137,12 @@ function TeamDialog({ teamLeads, onClose, onSubmit }: { teamLeads: Employee[]; o
   </DialogFrame>
 }
 
-function SignIn({ onSignIn }: { onSignIn: () => void }) {
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    onSignIn()
+function SignIn({ onSignIn }: { onSignIn: (email:string,password:string) => Promise<void> }) {
+  const [error,setError]=useState('')
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError('')
+    const form = new FormData(event.currentTarget)
+    try { await onSignIn(String(form.get('email')),String(form.get('password'))) } catch (e) { setError(e instanceof Error ? e.message : 'Sign in failed') }
   }
 
   return <main className="signin-page">
@@ -125,12 +159,12 @@ function SignIn({ onSignIn }: { onSignIn: () => void }) {
         <h2>Sign in</h2>
         <p className="signin-description">Administrator accounts only. Team Leads and Executives use the mobile apps.</p>
         <label htmlFor="signin-email">Work email</label>
-        <input id="signin-email" type="email" placeholder="admin@company.com" autoComplete="username" required />
+        <input id="signin-email" name="email" type="email" placeholder="admin@company.com" autoComplete="username" required />
         <label htmlFor="signin-password">Password</label>
-        <input id="signin-password" type="password" placeholder="Enter your password" autoComplete="current-password" required />
-        <div className="signin-options"><label className="remember-option"><input type="checkbox" /> Keep me signed in on this device</label><button type="button" className="text-button">Forgot password?</button></div>
+        <input id="signin-password" name="password" type="password" placeholder="Enter your password" autoComplete="current-password" required />
+        <div className="signin-options"><label className="remember-option"><input type="checkbox" /> Keep me signed in on this device</label><span className="text-button" title="Password reset is not yet provided by the backend">Password reset unavailable</span></div>
         <button className="signin-submit" type="submit">Sign in</button>
-        <p className="signin-demo-note">Demo sign-in: any valid email and non-empty password will return to the dashboard. Connect an authentication service before using real accounts.</p>
+        {error && <p className="signin-demo-note" role="alert">{error}</p>}<p className="signin-demo-note">Sign in with an active METS administrator account. Authentication is verified by the METS API.</p>
       </form>
     </section>
   </main>
@@ -138,8 +172,8 @@ function SignIn({ onSignIn }: { onSignIn: () => void }) {
 
 function PageHeading({title, subtitle, action, onAction, children}:{title:string;subtitle:string;action?:string;onAction?:()=>void;children?:React.ReactNode}) { return <div className="page-heading"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="heading-tools">{children}{action && <button className="btn btn-primary" onClick={onAction}><Plus size={16}/>{action}</button>}</div></div> }
 function Card({children,className=''}:{children:React.ReactNode;className?:string}) { return <section className={`card ${className}`}>{children}</section> }
-function Dashboard({period,setPeriod,go,act}:{period:string;setPeriod:(v:string)=>void;go:(p:Page)=>void;act:(s:string)=>void}) {
-  const stats = [{label:'Total headcount',value:'248',detail:'12 Team Leads · 236 Executives'}, {label:'Present today',value:'201',detail:'Absent 31 · On leave 16'}, {label:'Active field staff',value:'174',detail:'Currently tracking'}, {label:'Visits today',value:'642',detail:'Approved 388 · Rejected 21'}, {label:'Pending approvals',value:'233',detail:'Oldest waiting 2 days'}, {label:'Target achievement',value:'78%',detail:'Dec month-to-date'}, {label:'Payroll — Nov',value:'₹ 42.8L',detail:'Status: Awaiting approval'}]
+function Dashboard({period,setPeriod,go,act,summary}:{period:string;setPeriod:(v:string)=>void;go:(p:Page)=>void;act:(s:string)=>void;summary:DashboardSummary|null}) {
+  const stats = [{label:'Total employees',value:String(summary?.total_employees ?? '—'),detail:`${summary?.total_teams ?? '—'} active teams`}, {label:'Present today',value:String(summary?.employees_checked_in_today ?? '—'),detail:'Employees checked in today'}, {label:'Active field staff',value:'—',detail:'Live GPS count not summarized by this endpoint'}, {label:'Visits today',value:'—',detail:'Visit totals not returned by summary endpoint'}, {label:'Pending attendance approvals',value:String(summary?.pending_attendance_approvals ?? '—'),detail:'Attendance awaiting review'}, {label:'Target achievement',value:'—',detail:'No approved aggregate supplied'}, {label:'Payroll',value:'—',detail:'Payroll lifecycle is not available'}]
   const attention = [{tag:'Face',tone:'red',text:'14 failed face verifications',button:'Review',page:'Attendance & Leave' as Page},{tag:'Flag',tone:'amber',text:'9 visits flagged low-confidence GPS',button:'Review',page:'Field Visits' as Page},{tag:'Stale',tone:'amber',text:'233 approvals pending > 24h',button:'Open',page:'Field Visits' as Page},{tag:'Payroll',tone:'blue',text:'Nov batch awaiting your approval',button:'Open',page:'Payroll' as Page},{tag:'Leave',tone:'gray',text:'6 leave / correction requests',button:'Open',page:'Attendance & Leave' as Page}]
   return <>
     <PageHeading title="Dashboard" subtitle="Organisation overview · Thursday, 3 Dec 2026"><select className="control" value={period} onChange={e=>setPeriod(e.target.value)}><option>Today</option><option>Last 7 days</option><option>Last 30 days</option></select><select className="control"><option>All teams</option><option>Chennai North</option><option>Bengaluru East</option><option>Hyderabad</option></select><button className="btn" onClick={()=>act('Dashboard export')}><Download size={15}/>Export</button></PageHeading>
