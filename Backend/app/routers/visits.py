@@ -110,6 +110,7 @@ def get_visit(
     return find_visit(visit_id, db, user)
 
 
+@router.put("/{visit_id}", response_model=VisitResponse)
 @router.patch("/{visit_id}", response_model=VisitResponse)
 def update_visit(
     visit_id: int,
