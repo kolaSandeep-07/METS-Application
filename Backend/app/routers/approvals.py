@@ -52,12 +52,21 @@ def review_visit(
     if new_status == "approved":
         title = "Visit Approved"
         message = f"Your visit #{visit.id} has been approved."
+        notification_type = "visit_approved"
+    elif new_status == "correction":
+        title = "Correction Requested"
+        message = (
+            f"Please update visit #{visit.id} and resubmit it. "
+            f"Team Lead note: {reason}"
+        )
+        notification_type = "visit_correction_requested"
     else:
         title = "Visit Rejected"
         message = (
             f"Your visit #{visit.id} has been rejected. "
             f"Reason: {reason}"
         )
+        notification_type = "visit_rejected"
 
     # Notify the employee
     add_notification(
@@ -65,7 +74,7 @@ def review_visit(
         user_id=visit.employee_user_id,
         title=title,
         message=message,
-        notification_type=f"visit_{new_status}",
+        notification_type=notification_type,
         related_entity_type="visit",
         related_entity_id=visit.id,
     )
@@ -122,3 +131,18 @@ def approval_history(
         .order_by(VisitApprovalHistory.id)
         .all()
     )
+
+@router.post("/{visit_id}/request-correction", response_model=VisitResponse)
+def request_visit_correction(
+    visit_id: int,
+    data: RejectRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(team_lead_only)
+):
+    reason = data.reason.strip() if data.reason else ""
+    if not reason:
+        raise HTTPException(
+            status_code=400,
+            detail="A reason is required when requesting a correction"
+        )
+    return review_visit(visit_id, db, user, "correction", reason)
