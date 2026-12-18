@@ -29,6 +29,8 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
   final List<Uint8List> _photos = [];
   bool _loadingParties = true;
   bool _saving = false;
+  int? _pendingVisitId;
+  int _uploadedPhotoCount = 0;
   String? _loadError;
 
   static const _purposes = [
@@ -112,7 +114,10 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
       final old = widget.editing;
       Map<String, dynamic> saved;
 
-      if (old == null) {
+      final existingId = old == null
+          ? _pendingVisitId
+          : int.tryParse(old.id.toString());
+      if (old == null && existingId == null) {
         saved = await api.createVisit(
           customerId: _partyType == 'Customer' ? _customerId : null,
           retailerId: _partyType == 'Retailer' ? _retailerId : null,
@@ -121,7 +126,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
           notes: _notesController.text.trim(),
         );
       } else {
-        final id = int.tryParse(old.id.toString());
+        final id = existingId;
         if (id == null) throw ApiException('Invalid visit ID.');
         saved = await api.updateVisit(
           visitId: id,
@@ -131,15 +136,17 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
         );
       }
 
-      final visitId = int.tryParse(saved['id'].toString());
+      final visitId = int.tryParse(saved['id'].toString()) ?? existingId;
       if (visitId == null) throw ApiException('Server returned an invalid visit ID.');
+      _pendingVisitId = visitId;
 
-      for (var i = 0; i < _photos.length; i++) {
+      for (var i = _uploadedPhotoCount; i < _photos.length; i++) {
         await api.uploadVisitEvidence(
           visitId: visitId,
           bytes: _photos[i],
           fileName: 'visit_${visitId}_${i + 1}.jpg',
         );
+        _uploadedPhotoCount = i + 1;
       }
 
       if (submit) {
@@ -148,8 +155,9 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
       await VisitStore.instance.loadVisits(forceRefresh: true);
 
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text(submit
               ? 'Visit #$visitId submitted for approval.'
