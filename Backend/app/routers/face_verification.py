@@ -4,7 +4,8 @@ Recognition and liveness are deliberately fail-closed until a real provider is
 configured. These endpoints never accept a client-side "matched" flag and never
 create or modify attendance without server-side verification.
 """
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
@@ -151,7 +152,7 @@ def get_active_face_attendance(
     current_user: User = Depends(require_roles("employee")),
 ):
     employee = _employee_for_user(db, current_user.id)
-    today = datetime.now().astimezone().date()
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     record = (
         db.query(Attendance)
         .filter(
