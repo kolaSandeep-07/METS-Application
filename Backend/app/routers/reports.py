@@ -121,10 +121,12 @@ def reports_dashboard_summary(
         select(
             select(func.count(EmployeeProfile.id))
             .join(User, User.id == EmployeeProfile.user_id)
+            .outerjoin(Team, Team.id == EmployeeProfile.team_id)
             .where(
                 EmployeeProfile.is_active.is_(True),
                 User.is_active.is_(True),
                 User.role == "employee",
+                or_(EmployeeProfile.team_id.is_(None), Team.is_active.is_(True)),
             )
             .scalar_subquery()
             .label("total_employees"),
@@ -133,10 +135,17 @@ def reports_dashboard_summary(
             .scalar_subquery()
             .label("total_teams"),
             select(func.count(FieldVisit.id))
+            .join(EmployeeProfile, EmployeeProfile.user_id == FieldVisit.employee_user_id)
+            .join(User, User.id == EmployeeProfile.user_id)
+            .outerjoin(Team, Team.id == EmployeeProfile.team_id)
             .where(
                 FieldVisit.status == "approved",
                 FieldVisit.visit_date >= date_range.start_date,
                 FieldVisit.visit_date <= date_range.end_date,
+                EmployeeProfile.is_active.is_(True),
+                User.is_active.is_(True),
+                User.role == "employee",
+                or_(EmployeeProfile.team_id.is_(None), Team.is_active.is_(True)),
             )
             .scalar_subquery()
             .label("approved_visits"),
