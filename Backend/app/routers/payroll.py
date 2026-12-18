@@ -75,6 +75,22 @@ def assign_employee_salary(
     if not structure:
         raise HTTPException(status_code=404, detail="Active salary structure not found")
 
+    # Overrides may only refer to components declared by the selected structure.
+    allowed_component_codes = {
+        component.get("code")
+        for component in (structure.components or [])
+        if isinstance(component, dict) and isinstance(component.get("code"), str)
+    }
+    unknown_component_codes = set(data.component_overrides) - allowed_component_codes
+    if unknown_component_codes:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Salary overrides contain components not defined by the selected structure",
+                "unknown_component_codes": sorted(unknown_component_codes),
+            },
+        )
+
     if data.effective_from < structure.effective_from or (
         structure.effective_to and
         (data.effective_to is None or data.effective_to > structure.effective_to)
