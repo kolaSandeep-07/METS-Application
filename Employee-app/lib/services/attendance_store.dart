@@ -25,9 +25,14 @@ class AttendanceStore extends ChangeNotifier {
       _history = rows.map(_fromApi).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
       final now = DateTime.now();
-      today.value = _history.where((d) =>
-        d.date.year == now.year && d.date.month == now.month && d.date.day == now.day
-      ).firstOrNull;
+      AttendanceDay? todayRecord;
+      for (final day in _history) {
+        if (day.date.year == now.year && day.date.month == now.month && day.date.day == now.day) {
+          todayRecord = day;
+          break;
+        }
+      }
+      today.value = todayRecord;
       _loaded = true;
     } catch (e) {
       error = e.toString();
