@@ -75,6 +75,13 @@ def get_date_range(
     return DateRange(period=period, start_date=start, end_date=end)
 
 
+def safe_csv_text(value):
+    text_value = "" if value is None else str(value)
+    if text_value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+        return "'" + text_value
+    return text_value
+
+
 def employee_stats_query(db: Session, date_range: DateRange):
     """One grouped query: visit counts per employee inside the date range."""
     return (
@@ -265,12 +272,6 @@ def export_employee_performance_csv(
         "total_visits", "approved_visits", "pending_visits", "rejected_visits",
         "correction_requested_visits",
     ])
-    def safe_csv_text(value):
-        text_value = "" if value is None else str(value)
-        if text_value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
-            return "'" + text_value
-        return text_value
-
     for row in query.order_by(User.full_name).all():
         writer.writerow([
             row.employee_id, safe_csv_text(row.employee_code),
