@@ -287,7 +287,7 @@ def list_targets(
 # Employee views their own targets
 @router.get("/my", response_model=list[TargetResponse])
 def my_targets(
-    month: str | None = Query(default=None, pattern=r"^\\d{4}-(0[1-9]|1[0-2])$"),
+    month: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
