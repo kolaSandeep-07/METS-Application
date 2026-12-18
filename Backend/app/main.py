@@ -49,12 +49,14 @@ async def audit_write_requests(request, call_next):
         return response
 
     action = (
-        "LOGIN" if path == "/auth/login"
+        "LOGIN" if path == "/api/v1/auth/login"
         else "CREATE" if method == "POST"
         else "DELETE" if method == "DELETE"
         else "UPDATE"
     )
     parts = [part for part in path.strip("/").split("/") if part]
+    if parts[:2] == ["api", "v1"]:
+        parts = parts[2:]
     resource_type = (parts[0] if parts else "unknown").lower()[:100]
     resource_id = parts[-1][:100] if len(parts) > 1 and parts[-1].isdigit() else None
 
