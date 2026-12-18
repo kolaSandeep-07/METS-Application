@@ -25,6 +25,27 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (data.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (data.loadError != null) {
+      return PageList(
+        children: [
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title('Unable to load Team Lead data', size: 16),
+                const SizedBox(height: 7),
+                Caption(data.loadError!),
+                const SizedBox(height: 12),
+                primary('Retry', data.load),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     final pending = data.count(VisitStatus.pending);
     final flagged = data.visits
         .where((visit) => visit.needsAttention)
@@ -468,7 +489,7 @@ class EmployeePage extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: title("Today's visits", size: 14)),
+                    Expanded(child: title("Visit history", size: 14)),
                     Caption('${employee.visits} visits in returned history'),
                   ],
                 ),
