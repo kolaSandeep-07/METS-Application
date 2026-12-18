@@ -4,7 +4,6 @@ import 'api_service.dart';
 
 enum Attendance { present, late, leave, absent }
 enum VisitStatus { pending, approved, correction, rejected, escalated }
-enum PayrollChoice { calculated, changed, hold }
 
 extension AttendanceLabel on Attendance {
   String get label => name[0].toUpperCase() + name.substring(1);
@@ -13,23 +12,13 @@ extension AttendanceLabel on Attendance {
 extension VisitStatusLabel on VisitStatus {
   String get label => name[0].toUpperCase() + name.substring(1);
 }
-extension PayrollLabel on PayrollChoice {
-  String get label => switch (this) {
-    PayrollChoice.calculated => 'Recommend as calculated',
-    PayrollChoice.changed => 'Recommend with a change',
-    PayrollChoice.hold => 'Hold for review',
-  };
-}
-
 class Employee {
   const Employee({
     required this.id,
     required this.name,
     required this.attendance,
-    required this.sales,
     required this.performance,
     required this.visits,
-    required this.planned,
     this.checkIn,
     this.area,
     this.updated,
@@ -37,14 +26,13 @@ class Employee {
     this.profileId,
     this.email,
   });
-  final String id, name, sales;
+  final String id, name;
   final Attendance attendance;
-  final int performance, visits, planned;
+  final int performance, visits;
   final String? checkIn, area, updated, email;
   final int? userId, profileId;
   String get initials => name.split(' ').map((part) => part.isEmpty ? '' : part[0]).join();
   String get firstName => name.split(' ').first;
-  double get salesProgress => double.tryParse(sales) == null ? 0 : (double.parse(sales) / 5).clamp(0.0, 1.0).toDouble();
   String get summary => switch (attendance) {
     Attendance.present || Attendance.late => 'In ${checkIn ?? '—'} · $visits visits recorded',
     Attendance.leave => 'Leave status is not supplied by the attendance API',
@@ -93,16 +81,9 @@ class Visit {
   bool get needsAttention => mismatch && status == VisitStatus.pending;
 }
 
-class Recommendation {
-  const Recommendation(this.choice, this.remarks);
-  final PayrollChoice choice;
-  final String remarks;
-}
-
 class FieldForceData extends ChangeNotifier {
   List<Employee> employees = [];
   List<Visit> visits = [];
-  final Map<String, Recommendation> recommendations = {};
   bool loading = false;
   String? loadError;
   String leadName = 'Team Lead';
@@ -147,19 +128,16 @@ class FieldForceData extends ChangeNotifier {
         final perf = performanceRecords.where((r) => _int(r['employee_user_id']) == userId).firstOrNull;
         final perfItems = (perf?['performance'] as List?)?.whereType<Map<String,dynamic>>().toList() ?? [];
         final visitMetric = perfItems.where((p) => p['metric'] == 'visits' && p['calculation_available'] == true).firstOrNull;
-        final targetValue = visitMetric == null ? 0 : (_num(visitMetric['target_value'])?.toInt() ?? 0);
         final percentage = visitMetric == null ? 0 : (_num(visitMetric['achievement_percentage'])?.round() ?? 0);
         final visitsCount = visitRows.where((v) => _int(v['employee_user_id']) == userId).length;
         return Employee(
           id: row['employee_code']?.toString() ?? profileId.toString(),
           name: row['full_name']?.toString() ?? 'Employee',
           attendance: status,
-          sales: '0',
           performance: percentage,
           checkIn: checkInTime == null ? null : _time(checkInTime),
           area: row['territory']?.toString(),
           visits: visitsCount,
-          planned: targetValue,
           userId: userId,
           profileId: profileId,
           email: row['email']?.toString(),
@@ -203,11 +181,8 @@ class FieldForceData extends ChangeNotifier {
 
   int count(VisitStatus status, {Employee? employee}) => visits.where((v) => v.status == status && (employee == null || v.employee.id == employee.id)).length;
   int attendanceCount(Attendance status) => employees.where((e) => e.attendance == status).length;
-  int get approvedToday => visits.where((v) => v.status == VisitStatus.approved).length;
-  int get fieldVisits => approvedToday;
   int get visitsInHistory => visits.length;
-  double get salesInLakhs => 0;
-  int get salesPercent {
+  int get averageAchievementPercent {
     final values = performanceRecords.expand((e) => (e['performance'] as List? ?? const []).whereType<Map<String,dynamic>>()).where((p) => p['calculation_available'] == true).map((p) => _num(p['achievement_percentage'])).whereType<double>().toList();
     return values.isEmpty ? 0 : (values.reduce((a,b) => a+b) / values.length).round();
   }
@@ -233,8 +208,6 @@ class FieldForceData extends ChangeNotifier {
       return false;
     }
   }
-
-  bool recommend(Employee employee, PayrollChoice choice, String remarks) => false;
 
   static int? _int(dynamic value) => value is num ? value.toInt() : int.tryParse(value?.toString() ?? '');
   static double? _num(dynamic value) => value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
