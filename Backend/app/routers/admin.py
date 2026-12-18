@@ -387,6 +387,12 @@ def deactivate_employee(
 
     employee.is_active = False
 
+    # Deactivate the linked login account as well; otherwise the employee
+    # could continue authenticating even though the profile is inactive.
+    linked_user = db.query(User).filter(User.id == employee.user_id).first()
+    if linked_user:
+        linked_user.is_active = False
+
     db.commit()
     db.refresh(employee)
 
@@ -445,6 +451,19 @@ def update_employee(
                     detail="Team not found",
                 )
 
+    # Validate email uniqueness before changing the linked login account.
+    if "email" in update_data and update_data["email"]:
+        duplicate_email = (
+            db.query(User)
+            .filter(
+                User.email == update_data["email"],
+                User.id != employee.user_id,
+            )
+            .first()
+        )
+        if duplicate_email:
+            raise HTTPException(status_code=409, detail="Email is already registered")
+
     # Validate mobile number uniqueness
     if "mobile" in update_data and update_data["mobile"]:
         existing_mobile = (
@@ -474,6 +493,10 @@ def update_employee(
 
     if "email" in update_data:
         user.email = update_data.pop("email")
+
+    # Keep login access synchronized with the employee profile status.
+    if "is_active" in update_data:
+        user.is_active = update_data["is_active"]
 
     # Update employee profile fields
     for field, value in update_data.items():
