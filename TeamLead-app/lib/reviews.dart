@@ -227,18 +227,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             children: [
               title('Location', size: 14),
               const SizedBox(height: 8),
-              SchematicMap(
-                height: 130,
-                markers: visit.mismatch
-                    ? const [
-                        MapMarker('Outlet', -.63, -.32, lightBlue),
-                        MapMarker('Photo', .60, .43, salmon),
-                      ]
-                    : const [MapMarker('Visit', .05, .06, lightBlue)],
-              ),
-              const SizedBox(height: 8),
-              Caption(visit.coordinates, color: textMain, bold: true),
-              Caption('${visit.area} · ${visit.distance}'),
+              const Caption('The visit history endpoint does not return outlet coordinates or photo GPS metadata. Location map is unavailable.'),
             ],
           ),
         ),
