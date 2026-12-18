@@ -17,6 +17,7 @@ import app.models.face_enrollment
 import app.models.audit_log
 import app.models.gps_tracking
 import app.models.attendance_correction
+import app.models.payroll
 
 Base.metadata.create_all(bind=engine)
 
