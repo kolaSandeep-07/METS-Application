@@ -37,7 +37,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 onPressed: () {
                   final month = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
                   setState(() => _selectedMonth = month);
-                  store.loadHistory(forceRefresh: true, month: '${month.year}-${month.month.toString().padLeft(2, '0')}');
                 },
                 icon: const Icon(Icons.chevron_left),
               ),
@@ -49,7 +48,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                     : () {
                         final month = DateTime(_selectedMonth.year, _selectedMonth.month + 1);
                         setState(() => _selectedMonth = month);
-                        store.loadHistory(forceRefresh: true, month: '${month.year}-${month.month.toString().padLeft(2, '0')}');
                       },
                 icon: const Icon(Icons.chevron_right),
               ),
