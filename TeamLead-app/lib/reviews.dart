@@ -164,7 +164,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
     );
     if (!mounted) return;
     _navigating = false;
-    if (submitted == true) _outcome();
+    if (submitted == true) Navigator.of(context).pop(true);
   }
 
   @override
