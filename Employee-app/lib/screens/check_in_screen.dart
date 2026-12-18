@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/geo_tag.dart';
-import '../services/attendance_store.dart';
 import '../services/device_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/status_chip.dart';
@@ -25,28 +24,14 @@ class _CheckInScreenState extends State<CheckInScreen> with LocationLoader {
     loadLocation();
   }
 
-  Future<void> _checkIn() async {
-    setState(() => _busy = true);
-
-    // Don't check in with an old position if the screen was left open.
-    final age = DateTime.now().difference(geo!.time);
-    if (age > const Duration(minutes: 1)) await loadLocation();
-
-    final location = geo;
-    if (location != null && mounted) {
-      final selfie = await takePhoto(context, selfie: true);
-      if (selfie != null && mounted) {
-        AttendanceStore.instance.checkIn(selfie: selfie, geo: location);
-        final messenger = ScaffoldMessenger.of(context);
-        Navigator.of(context).pop();
-        messenger.showSnackBar(
-          const SnackBar(content: Text('You are checked in')),
-        );
-        return;
-      }
-    }
-    // No location, or the camera was cancelled: stay here, not checked in.
-    if (mounted) setState(() => _busy = false);
+  void _checkIn() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Attendance is blocked until live face matching and liveness are configured.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -81,14 +66,14 @@ class _CheckInScreenState extends State<CheckInScreen> with LocationLoader {
                 // null = disabled, while loading or while the camera is open
                 onPressed: failed
                     ? loadLocation
-                    : (geo == null || _busy ? null : _checkIn),
+                    : null,
                 child: Text(
-                  failed ? 'Try location again' : 'Take selfie & check in',
+                  failed ? 'Try location again' : 'Face verification unavailable',
                 ),
               ),
               const SizedBox(height: 10),
               const Text(
-                'Works offline — synced when network returns',
+                'A selfie alone cannot authorize attendance. Live server-side face matching and liveness are required.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
