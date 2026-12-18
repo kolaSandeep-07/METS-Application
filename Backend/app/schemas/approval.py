@@ -16,6 +16,8 @@ class HistoryResponse(BaseModel):
     id: int
     visit_id: int
     action: str
+    from_status: Optional[str]
+    to_status: Optional[str]
     actor_user_id: int
     reason: Optional[str]
     created_at: datetime

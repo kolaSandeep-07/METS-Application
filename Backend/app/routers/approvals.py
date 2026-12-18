@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,7 +19,6 @@ team_lead_only = require_roles("team_lead")
 any_role = require_roles("employee", "team_lead", "admin")
 
 
-
 def review_visit(
     visit_id: int,
     db: Session,
@@ -34,15 +34,20 @@ def review_visit(
             detail=f"Only submitted visits can be reviewed (this one is {visit.status})"
         )
 
+    previous_status = visit.status
+
     visit.status = new_status
     visit.reviewed_by = user.id
     visit.reviewed_at = datetime.now(timezone.utc)
     visit.rejection_reason = reason
 
+    # Record approval history
     db.add(
         VisitApprovalHistory(
             visit_id=visit.id,
             action=new_status,
+            from_status=previous_status,
+            to_status=new_status,
             actor_user_id=user.id,
             reason=reason
         )
@@ -53,13 +58,15 @@ def review_visit(
         title = "Visit Approved"
         message = f"Your visit #{visit.id} has been approved."
         notification_type = "visit_approved"
-    elif new_status == "correction":
+
+    elif new_status == "correction_requested":
         title = "Correction Requested"
         message = (
             f"Please update visit #{visit.id} and resubmit it. "
             f"Team Lead note: {reason}"
         )
         notification_type = "visit_correction_requested"
+
     else:
         title = "Visit Rejected"
         message = (
@@ -68,7 +75,6 @@ def review_visit(
         )
         notification_type = "visit_rejected"
 
-    # Notify the employee
     add_notification(
         db=db,
         user_id=visit.employee_user_id,
@@ -79,7 +85,6 @@ def review_visit(
         related_entity_id=visit.id,
     )
 
-    # Save approval and notification together
     db.commit()
     db.refresh(visit)
 
@@ -93,9 +98,19 @@ def pending_approvals(
     db: Session = Depends(get_db),
     user: User = Depends(team_lead_only)
 ):
-    query = visible_visits(db, user).filter(FieldVisit.status == "submitted")
+    query = visible_visits(db, user).filter(
+        FieldVisit.status == "submitted"
+    )
+
     total = query.count()
-    items = query.order_by(FieldVisit.submitted_at).offset(skip).limit(limit).all()
+
+    items = (
+        query.order_by(FieldVisit.submitted_at)
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
     return {"total": total, "items": items}
 
 
@@ -105,7 +120,9 @@ def approve_visit(
     db: Session = Depends(get_db),
     user: User = Depends(team_lead_only)
 ):
-    return review_visit(visit_id, db, user, "approved")
+    return review_visit(
+        visit_id, db, user, "approved"
+    )
 
 
 @router.post("/{visit_id}/reject", response_model=VisitResponse)
@@ -115,7 +132,29 @@ def reject_visit(
     db: Session = Depends(get_db),
     user: User = Depends(team_lead_only)
 ):
-    return review_visit(visit_id, db, user, "rejected", data.reason)
+    return review_visit(
+        visit_id, db, user, "rejected", data.reason
+    )
+
+
+@router.post("/{visit_id}/request-correction", response_model=VisitResponse)
+def request_visit_correction(
+    visit_id: int,
+    data: RejectRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(team_lead_only)
+):
+    reason = data.reason.strip()
+
+    if not reason:
+        raise HTTPException(
+            status_code=400,
+            detail="A reason is required when requesting a correction"
+        )
+
+    return review_visit(
+        visit_id, db, user, "correction_requested", reason
+    )
 
 
 @router.get("/{visit_id}/history", response_model=list[HistoryResponse])
@@ -125,24 +164,10 @@ def approval_history(
     user: User = Depends(any_role)
 ):
     find_visit(visit_id, db, user)
+
     return (
         db.query(VisitApprovalHistory)
         .filter(VisitApprovalHistory.visit_id == visit_id)
         .order_by(VisitApprovalHistory.id)
         .all()
     )
-
-@router.post("/{visit_id}/request-correction", response_model=VisitResponse)
-def request_visit_correction(
-    visit_id: int,
-    data: RejectRequest,
-    db: Session = Depends(get_db),
-    user: User = Depends(team_lead_only)
-):
-    reason = data.reason.strip() if data.reason else ""
-    if not reason:
-        raise HTTPException(
-            status_code=400,
-            detail="A reason is required when requesting a correction"
-        )
-    return review_visit(visit_id, db, user, "correction", reason)

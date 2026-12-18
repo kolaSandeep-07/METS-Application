@@ -20,6 +20,8 @@ from app.routers import audit_logs
 from app.database import SessionLocal
 from app.core.security import decode_access_token
 from app.models.audit_log import AuditLog
+from app.routers import visit_history
+from app.routers import reports
 
 app = FastAPI(
     swagger_ui_parameters={
@@ -118,6 +120,8 @@ app.include_router(performance.router)
 app.include_router(notifications.router)
 app.include_router(face_verification.router)
 app.include_router(audit_logs.router)
+app.include_router(visit_history.router)
+app.include_router(reports.router)
 
 @app.get("/auth/me")
 def get_my_profile(

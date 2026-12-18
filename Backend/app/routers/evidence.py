@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_db, require_roles
 from app.models.evidence import VisitEvidence
 from app.models.user import User
-from app.routers.visits import find_visit
+from app.routers.visits import find_visit, EDITABLE
 from app.schemas.evidence import EvidenceResponse
 
 router = APIRouter(prefix="/visits/{visit_id}/evidence", tags=["Visit Evidence"])
@@ -36,7 +36,7 @@ def upload_evidence(
     user: User = Depends(employee_only)
 ):
     visit = find_visit(visit_id, db, user)
-    if visit.status not in ("draft", "rejected"):
+    if visit.status not in EDITABLE:
         raise HTTPException(status_code=409, detail=f"Cannot add evidence to a {visit.status} visit")
 
     content = file.file.read(MAX_SIZE + 1)
