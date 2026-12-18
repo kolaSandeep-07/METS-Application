@@ -1,0 +1,393 @@
+
+from datetime import date
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from app.schemas.target import TargetCreate, TargetUpdate, TargetResponse, TargetProgressResponse
+from app.core.dependencies import get_db, require_roles
+from app.models.target import Target
+from app.models.user import User
+from app.models.employee import EmployeeProfile
+from app.models.team import Team
+from app.models.visit import FieldVisit
+from app.models.employee import EmployeeProfile
+from app.services.notification_service import add_notification
+
+from app.schemas.target import (
+    TargetCreate,
+    TargetUpdate,
+    TargetResponse,
+    TargetProgressResponse,
+)
+
+router = APIRouter(prefix="/targets", tags=["Target Management"])
+
+admin_only = require_roles("admin")
+employee_only = require_roles("employee")
+team_lead_only = require_roles("team_lead")
+all_roles = require_roles("admin", "employee", "team_lead")
+
+
+def get_employee(db: Session, user_id: int):
+    return db.query(EmployeeProfile).filter(
+        EmployeeProfile.user_id == user_id
+    ).first()
+
+
+def get_team_for_lead(db: Session, user_id: int):
+    return db.query(Team).filter(
+        Team.team_lead_user_id == user_id,
+        Team.is_active == True
+    ).first()
+
+
+def get_target_or_404(db: Session, target_id: int):
+    target = db.query(Target).filter(
+        Target.id == target_id
+    ).first()
+
+    if not target:
+        raise HTTPException(status_code=404, detail="Target not found")
+
+    return target
+
+
+def ensure_target_access(db: Session, target: Target, user: User):
+    if user.role == "admin":
+        return
+
+    if user.role == "employee":
+        employee = get_employee(db, user.id)
+
+        if not employee:
+            raise HTTPException(
+                status_code=404,
+                detail="Employee profile not found"
+            )
+
+        allowed = (
+            target.assignment_type == "employee"
+            and target.employee_id == employee.id
+        ) or (
+            target.assignment_type == "team"
+            and target.team_id == employee.team_id
+        )
+
+        if not allowed:
+            raise HTTPException(status_code=403, detail="Access denied")
+
+        return
+
+    if user.role == "team_lead":
+        team = get_team_for_lead(db, user.id)
+
+        if not team:
+            raise HTTPException(
+                status_code=404,
+                detail="Team not found for this Team Lead"
+            )
+
+        if target.assignment_type == "team":
+            allowed = target.team_id == team.id
+        else:
+            allowed = db.query(EmployeeProfile).filter(
+                EmployeeProfile.id == target.employee_id,
+                EmployeeProfile.team_id == team.id
+            ).first() is not None
+
+        if not allowed:
+            raise HTTPException(status_code=403, detail="Access denied")
+
+        return
+
+
+def calculate_progress(db: Session, target: Target):
+    if target.metric != "visits":
+        return TargetProgressResponse(
+            target_id=target.id,
+            metric=target.metric,
+            target_value=target.target_value,
+            achieved_value=None,
+            remaining_value=None,
+            achievement_percentage=None,
+            calculation_available=False,
+            message=(
+                "Progress calculation is not yet available for this metric. "
+                "Its approved activity data source must be implemented."
+            )
+        )
+
+    query = db.query(FieldVisit).filter(
+        FieldVisit.status == "approved",
+        FieldVisit.visit_date >= target.start_date,
+        FieldVisit.visit_date <= target.end_date
+    )
+
+    if target.assignment_type == "employee":
+        employee = db.query(EmployeeProfile).filter(
+            EmployeeProfile.id == target.employee_id
+        ).first()
+
+        if not employee:
+            raise HTTPException(
+                status_code=404,
+                detail="Assigned employee not found"
+            )
+
+        query = query.filter(
+            FieldVisit.employee_user_id == employee.user_id
+        )
+
+    else:
+        employee_user_ids = db.query(
+            EmployeeProfile.user_id
+        ).filter(
+            EmployeeProfile.team_id == target.team_id
+        )
+
+        query = query.filter(
+            FieldVisit.employee_user_id.in_(employee_user_ids)
+        )
+
+    achieved = Decimal(query.count())
+    remaining = max(target.target_value - achieved, Decimal("0"))
+
+    percentage = (
+        float(achieved / target.target_value * 100)
+        if target.target_value > 0
+        else 0
+    )
+
+    return TargetProgressResponse(
+        target_id=target.id,
+        metric=target.metric,
+        target_value=target.target_value,
+        achieved_value=achieved,
+        remaining_value=remaining,
+        achievement_percentage=round(percentage, 2),
+        calculation_available=True,
+        message="Approved visits counted successfully"
+    )
+
+
+# Admin creates a target for an employee or team
+@router.post(
+    "",
+    response_model=TargetResponse,
+    status_code=201
+)
+def create_target(
+    data: TargetCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(admin_only)
+):
+    if data.assignment_type == "employee":
+        employee = db.query(EmployeeProfile).filter(
+            EmployeeProfile.id == data.employee_id,
+            EmployeeProfile.is_active == True
+        ).first()
+
+        if not employee:
+            raise HTTPException(
+                status_code=404,
+                detail="Active employee not found"
+            )
+
+    if data.assignment_type == "team":
+        team = db.query(Team).filter(
+            Team.id == data.team_id,
+            Team.is_active == True
+        ).first()
+
+        if not team:
+            raise HTTPException(
+                status_code=404,
+                detail="Active team not found"
+            )
+
+    target = Target(
+        **data.model_dump(),
+        created_by=current_user.id
+    )
+
+    db.add(target)
+    db.flush()
+
+    # Identify employees receiving this target
+    if target.assignment_type == "employee":
+        recipient_ids = [target.employee_id]
+
+    else:
+        recipient_ids = [
+            employee.id
+            for employee in db.query(EmployeeProfile)
+            .filter(
+                EmployeeProfile.team_id == target.team_id,
+                EmployeeProfile.is_active.is_(True)
+            )
+            .all()
+        ]
+
+    for employee_id in recipient_ids:
+        employee = (
+            db.query(EmployeeProfile)
+            .filter(EmployeeProfile.id == employee_id)
+            .first()
+        )
+
+        if employee:
+            add_notification(
+                db=db,
+                user_id=employee.user_id,
+                title="New Target Assigned",
+                message=f"A new target '{target.name}' has been assigned to you.",
+                notification_type="target_assigned",
+                related_entity_type="target",
+                related_entity_id=target.id,
+            )
+
+    db.commit()
+    db.refresh(target)
+
+    return target
+
+
+# Admin views all targets
+@router.get("", response_model=list[TargetResponse])
+def list_targets(
+    is_active: bool | None = None,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(admin_only)
+):
+    query = db.query(Target)
+
+    if is_active is not None:
+        query = query.filter(Target.is_active == is_active)
+
+    return query.order_by(
+        Target.created_at.desc()
+    ).offset(skip).limit(limit).all()
+
+
+# Employee views their own targets
+@router.get("/my", response_model=list[TargetResponse])
+def my_targets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(employee_only)
+):
+    employee = get_employee(db, current_user.id)
+
+    if not employee:
+        raise HTTPException(
+            status_code=404,
+            detail="Employee profile not found"
+        )
+
+    return db.query(Target).filter(
+        Target.is_active == True,
+        (
+            (Target.assignment_type == "employee")
+            & (Target.employee_id == employee.id)
+        ) | (
+            (Target.assignment_type == "team")
+            & (Target.team_id == employee.team_id)
+        )
+    ).order_by(Target.start_date.desc()).all()
+
+
+# Team Lead views targets assigned to their team and employees
+@router.get("/team", response_model=list[TargetResponse])
+def team_targets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(team_lead_only)
+):
+    team = get_team_for_lead(db, current_user.id)
+
+    if not team:
+        raise HTTPException(
+            status_code=404,
+            detail="Team not found"
+        )
+
+    employee_ids = db.query(EmployeeProfile.id).filter(
+        EmployeeProfile.team_id == team.id
+    )
+
+    return db.query(Target).filter(
+        Target.is_active == True,
+        (
+            (Target.assignment_type == "team")
+            & (Target.team_id == team.id)
+        ) | (
+            (Target.assignment_type == "employee")
+            & (Target.employee_id.in_(employee_ids))
+        )
+    ).order_by(Target.start_date.desc()).all()
+
+
+# Get one target with access control
+@router.get("/{target_id}", response_model=TargetResponse)
+def get_target(
+    target_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(all_roles)
+):
+    target = get_target_or_404(db, target_id)
+    ensure_target_access(db, target, current_user)
+    return target
+
+
+# Admin updates target details
+@router.patch("/{target_id}", response_model=TargetResponse)
+def update_target(
+    target_id: int,
+    data: TargetUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(admin_only)
+):
+    target = get_target_or_404(db, target_id)
+
+    updates = data.model_dump(exclude_unset=True)
+
+    if not updates:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide at least one field to update"
+        )
+
+    new_start = updates.get("start_date", target.start_date)
+    new_end = updates.get("end_date", target.end_date)
+
+    if new_start > new_end:
+        raise HTTPException(
+            status_code=400,
+            detail="Start date cannot be after end date"
+        )
+
+    for field, value in updates.items():
+        setattr(target, field, value)
+
+    db.commit()
+    db.refresh(target)
+
+    return target
+
+
+# View target progress
+@router.get(
+    "/{target_id}/progress",
+    response_model=TargetProgressResponse
+)
+def target_progress(
+    target_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(all_roles)
+):
+    target = get_target_or_404(db, target_id)
+    ensure_target_access(db, target, current_user)
+
+    return calculate_progress(db, target)

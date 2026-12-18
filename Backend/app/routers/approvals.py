@@ -10,6 +10,7 @@ from app.models.visit import FieldVisit
 from app.routers.visits import find_visit, visible_visits
 from app.schemas.approval import HistoryResponse, RejectRequest
 from app.schemas.visit import VisitList, VisitResponse
+from app.services.notification_service import add_notification
 
 router = APIRouter(prefix="/approvals", tags=["Visit Approvals"])
 
@@ -17,19 +18,62 @@ team_lead_only = require_roles("team_lead")
 any_role = require_roles("employee", "team_lead", "admin")
 
 
-def review_visit(visit_id: int, db: Session, user: User, new_status: str, reason=None):
+
+def review_visit(
+    visit_id: int,
+    db: Session,
+    user: User,
+    new_status: str,
+    reason=None
+):
     visit = find_visit(visit_id, db, user)
+
     if visit.status != "submitted":
-        raise HTTPException(status_code=409, detail=f"Only submitted visits can be reviewed (this one is {visit.status})")
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only submitted visits can be reviewed (this one is {visit.status})"
+        )
+
     visit.status = new_status
     visit.reviewed_by = user.id
     visit.reviewed_at = datetime.now(timezone.utc)
     visit.rejection_reason = reason
-    db.add(VisitApprovalHistory(
-        visit_id=visit.id, action=new_status, actor_user_id=user.id, reason=reason
-    ))
+
+    db.add(
+        VisitApprovalHistory(
+            visit_id=visit.id,
+            action=new_status,
+            actor_user_id=user.id,
+            reason=reason
+        )
+    )
+
+    # Prepare employee notification
+    if new_status == "approved":
+        title = "Visit Approved"
+        message = f"Your visit #{visit.id} has been approved."
+    else:
+        title = "Visit Rejected"
+        message = (
+            f"Your visit #{visit.id} has been rejected. "
+            f"Reason: {reason}"
+        )
+
+    # Notify the employee
+    add_notification(
+        db=db,
+        user_id=visit.employee_user_id,
+        title=title,
+        message=message,
+        notification_type=f"visit_{new_status}",
+        related_entity_type="visit",
+        related_entity_id=visit.id,
+    )
+
+    # Save approval and notification together
     db.commit()
     db.refresh(visit)
+
     return visit
 
 

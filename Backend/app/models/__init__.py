@@ -8,3 +8,5 @@ from app.models.retailer import Retailer
 from app.models.visit import FieldVisit
 from app.models.evidence import VisitEvidence
 from app.models.approval import VisitApprovalHistory
+from app.models.target import Target
+from app.models.notification import Notification

@@ -11,6 +11,8 @@ import app.models.retailer
 import app.models.visit
 import app.models.evidence
 import app.models.approval
+import app.models.target
+import app.models.notification
 
 Base.metadata.create_all(bind=engine)
 

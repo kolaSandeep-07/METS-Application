@@ -13,6 +13,7 @@ from app.models.visit import FieldVisit
 from app.routers.customers import find_customer
 from app.routers.retailers import find_retailer
 from app.schemas.visit import VisitCreate, VisitUpdate, VisitResponse, VisitList
+from app.services.notification_service import add_notification
 
 router = APIRouter(prefix="/visits", tags=["Field Visits"])
 
@@ -126,6 +127,7 @@ def update_visit(
     return visit
 
 
+
 @router.post("/{visit_id}/submit", response_model=VisitResponse)
 def submit_visit(
     visit_id: int,
@@ -133,15 +135,60 @@ def submit_visit(
     user: User = Depends(employee_only)
 ):
     visit = find_visit(visit_id, db, user)
+
     if visit.status not in EDITABLE:
-        raise HTTPException(status_code=409, detail=f"Visit is already {visit.status}")
+        raise HTTPException(
+            status_code=409,
+            detail=f"Visit is already {visit.status}"
+        )
+
     action = "resubmitted" if visit.status == "rejected" else "submitted"
+
     visit.status = "submitted"
     visit.submitted_at = datetime.now(timezone.utc)
     visit.reviewed_by = None
     visit.reviewed_at = None
     visit.rejection_reason = None
-    db.add(VisitApprovalHistory(visit_id=visit.id, action=action, actor_user_id=user.id))
+
+    db.add(
+        VisitApprovalHistory(
+            visit_id=visit.id,
+            action=action,
+            actor_user_id=user.id
+        )
+    )
+
+    # Find the employee's team
+    employee = (
+        db.query(EmployeeProfile)
+        .filter(EmployeeProfile.user_id == user.id)
+        .first()
+    )
+
+    # Notify the Team Lead if an active team exists
+    if employee and employee.team_id:
+        team = (
+            db.query(Team)
+            .filter(
+                Team.id == employee.team_id,
+                Team.is_active.is_(True)
+            )
+            .first()
+        )
+
+        if team and team.team_lead_user_id:
+            add_notification(
+                db=db,
+                user_id=team.team_lead_user_id,
+                title="Visit Approval Required",
+                message=f"Employee submitted visit #{visit.id} for approval.",
+                notification_type="visit_submitted",
+                related_entity_type="visit",
+                related_entity_id=visit.id,
+            )
+
+    # Save visit, approval history and notification together
     db.commit()
     db.refresh(visit)
+
     return visit
