@@ -12,3 +12,4 @@ This folder contains the overall project documentation.
 - Team Lead Application Integration
 - Admin Dashboard Integration
 - Local Development Setup
+- [SRS-to-Repository QA Handover Gap Register](QA_HANDOVER_GAP_REGISTER.md)
