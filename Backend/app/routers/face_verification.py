@@ -13,6 +13,7 @@ from app.core.dependencies import get_current_user, get_db, require_roles
 from app.models.attendance import Attendance
 from app.models.employee import EmployeeProfile
 from app.models.user import User
+from app.models.face_enrollment import FaceEnrollment
 
 router = APIRouter(prefix="/face", tags=["Face Verification"])
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -171,4 +172,51 @@ def get_active_face_attendance(
             "check_in": record.check_in,
             "check_out": record.check_out,
         },
+    }
+
+
+
+@router.get("/enrollments")
+def list_face_enrollments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    """List enrollment metadata only; never expose biometric templates."""
+    rows = db.query(FaceEnrollment).order_by(FaceEnrollment.created_at.desc()).all()
+    return [
+        {
+            "id": row.id,
+            "employee_user_id": row.employee_user_id,
+            "template_version": row.template_version,
+            "consent_at": row.consent_at,
+            "enrolled_by": row.enrolled_by,
+            "is_active": row.is_active,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/enrollments/{employee_user_id}/revoke")
+def revoke_face_enrollment(
+    employee_user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    """Revoke enrollment and erase the stored encrypted template."""
+    row = (
+        db.query(FaceEnrollment)
+        .filter(FaceEnrollment.employee_user_id == employee_user_id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Face enrollment not found.")
+    row.is_active = False
+    row.template_ciphertext = None
+    row.consent_at = None
+    db.commit()
+    return {
+        "status": "revoked",
+        "employee_user_id": employee_user_id,
+        "message": "Enrollment revoked and stored template erased.",
     }
