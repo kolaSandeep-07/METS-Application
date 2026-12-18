@@ -225,7 +225,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
             const SizedBox(height: 14),
             const _FieldLabel('Party type'),
             DropdownButtonFormField<String>(
-              value: _partyType,
+              initialValue: _partyType,
               items: const [
                 DropdownMenuItem(value: 'Retailer', child: Text('Retailer')),
                 DropdownMenuItem(value: 'Customer', child: Text('Customer')),
@@ -239,7 +239,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
             const SizedBox(height: 14),
             _FieldLabel(_partyType),
             DropdownButtonFormField<int>(
-              value: parties.any((p) => p['id'] == selectedId) ? selectedId : null,
+              initialValue: parties.any((p) => p['id'] == selectedId) ? selectedId : null,
               isExpanded: true,
               hint: Text(_loadingParties ? 'Loading...' : 'Select ${_partyType.toLowerCase()}'),
               items: parties.map((party) {
@@ -268,7 +268,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
             const SizedBox(height: 14),
             const _FieldLabel('Purpose'),
             DropdownButtonFormField<String>(
-              value: _purpose,
+              initialValue: _purpose,
               isExpanded: true,
               items: _purposes.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
               onChanged: _saving ? null : (value) => setState(() => _purpose = value!),
