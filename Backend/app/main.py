@@ -43,9 +43,9 @@ async def audit_write_requests(request, call_next):
     method = request.method.upper()
     path = request.url.path
 
-    if method not in {"POST", "PUT", "PATCH", "DELETE"} and path != "/auth/login":
+    if method not in {"POST", "PUT", "PATCH", "DELETE"} and path != "/api/v1/auth/login":
         return response
-    if path.startswith("/audit-logs"):
+    if path.startswith("/api/v1/audit-logs"):
         return response
 
     action = (
@@ -126,8 +126,7 @@ def readiness_check():
         "database": "connected",
     }
 
-# Keep the original paths available for existing app builds while publishing
-# the same API contracts under the PRD's /api/v1 namespace.
+# Publish one canonical API namespace. All application endpoints use /api/v1.
 API_ROUTERS = (
     auth.router,
     employees.router,
@@ -154,10 +153,9 @@ API_ROUTERS = (
 )
 
 for api_router in API_ROUTERS:
-    app.include_router(api_router)
     app.include_router(api_router, prefix="/api/v1")
 
-@app.get("/auth/me")
+
 @app.get("/api/v1/auth/me")
 def get_my_profile(
     current_user: User = Depends(get_current_user)
