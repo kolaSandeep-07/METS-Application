@@ -1,8 +1,8 @@
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -195,20 +195,40 @@ def check_out(
     response_model=list[AttendanceResponse]
 )
 def my_attendance_history(
+    month: str | None = Query(
+        default=None,
+        pattern=r"^\\d{4}-(0[1-9]|1[0-2])$",
+        description="Optional month filter in YYYY-MM format",
+    ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("employee"))
 ):
     employee = get_employee_profile(db, current_user.id)
 
+    query = db.query(Attendance).filter(
+        Attendance.employee_id == employee.id
+    )
+
+    if month:
+        year, month_number = map(int, month.split("-"))
+        month_start = date(year, month_number, 1)
+        month_end = (
+            date(year + 1, 1, 1)
+            if month_number == 12
+            else date(year, month_number + 1, 1)
+        )
+        query = query.filter(
+            Attendance.attendance_date >= month_start,
+            Attendance.attendance_date < month_end,
+        )
+
     records = (
-        db.query(Attendance)
-        .filter(
-            Attendance.employee_id == employee.id
-        )
-        .order_by(
-            Attendance.attendance_date.desc()
-        )
-        .limit(100)
+        query
+        .order_by(Attendance.attendance_date.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
