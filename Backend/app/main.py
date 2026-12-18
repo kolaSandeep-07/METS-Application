@@ -126,29 +126,36 @@ def readiness_check():
         "database": "connected",
     }
 
-app.include_router(auth.router)
-app.include_router(employees.router)
-app.include_router(team_leads.router)
-app.include_router(admin.router)
-app.include_router(attendance.router)
-app.include_router(team_lead_attendance.router)
-app.include_router(leave.router)
+# Keep the original paths available for existing app builds while publishing
+# the same API contracts under the PRD's /api/v1 namespace.
+API_ROUTERS = (
+    auth.router,
+    employees.router,
+    team_leads.router,
+    admin.router,
+    attendance.router,
+    team_lead_attendance.router,
+    leave.router,
+    customers.router,
+    retailers.router,
+    visits.router,
+    gps_tracking.router,
+    evidence.router,
+    approvals.router,
+    target.router,
+    performance.router,
+    notifications.router,
+    face_verification.router,
+    audit_logs.router,
+    visit_history.router,
+    reports.router,
+    attendance_corrections.router,
+    payroll.router,
+)
 
-app.include_router(customers.router)
-app.include_router(retailers.router)
-app.include_router(visits.router)
-app.include_router(gps_tracking.router)
-app.include_router(evidence.router)
-app.include_router(approvals.router)
-app.include_router(target.router)
-app.include_router(performance.router)
-app.include_router(notifications.router)
-app.include_router(face_verification.router)
-app.include_router(audit_logs.router)
-app.include_router(visit_history.router)
-app.include_router(reports.router)
-app.include_router(attendance_corrections.router)
-app.include_router(payroll.router)
+for api_router in API_ROUTERS:
+    app.include_router(api_router)
+    app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/auth/me")
 def get_my_profile(
