@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AttendanceCorrectionCreate(BaseModel):
+    attendance_id: int = Field(gt=0)
     proposed_check_in: Optional[datetime] = None
     proposed_check_out: Optional[datetime] = None
     reason: str = Field(min_length=5, max_length=1000)
