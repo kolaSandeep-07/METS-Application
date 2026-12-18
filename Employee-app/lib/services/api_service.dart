@@ -108,7 +108,7 @@ class ApiService {
   }
 
   Future<List<Map<String, dynamic>>> getVisits() =>
-      _listItems('/visits?skip=0&limit=100', 'visits');
+      _listItems('/visit-history/me?skip=0&limit=100', 'visits');
 
   Future<List<Map<String, dynamic>>> getCustomers({String? search}) {
     final query = <String, String>{'skip': '0', 'limit': '100', 'is_active': 'true'};
