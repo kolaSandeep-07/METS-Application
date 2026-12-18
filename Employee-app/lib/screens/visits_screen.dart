@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/visit.dart';
@@ -34,18 +33,13 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
   void _openVisit(Visit visit) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VisitDetailScreen(visitId: visit.id),
-      ),
+      MaterialPageRoute(builder: (_) => VisitDetailScreen(visitId: visit.id)),
     );
   }
 
   void _newVisit() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const NewVisitScreen(),
-      ),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const NewVisitScreen()));
   }
 
   @override
@@ -74,10 +68,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
       appBar: AppBar(
         title: const Text(
           'Field visits',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-          ),
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(52),
@@ -106,9 +97,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
   Widget _buildBody(List<Visit> visits, VisitStore store) {
     if (store.isLoading && visits.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     if (store.error != null && visits.isEmpty) {
@@ -132,9 +121,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
               Text(
                 store.error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                ),
+                style: const TextStyle(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -158,9 +145,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
             Center(
               child: Text(
                 'No visits here',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(color: AppColors.textSecondary),
               ),
             ),
           ],
@@ -182,10 +167,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _VisitCard(
-              visit: visit,
-              onTap: () => _openVisit(visit),
-            ),
+            child: _VisitCard(visit: visit, onTap: () => _openVisit(visit)),
           );
         },
       ),
@@ -234,10 +216,7 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(
-        bottom: 8,
-        top: 4,
-      ),
+      padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Text(
         text,
         style: const TextStyle(
@@ -252,10 +231,7 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _VisitCard extends StatelessWidget {
-  const _VisitCard({
-    required this.visit,
-    required this.onTap,
-  });
+  const _VisitCard({required this.visit, required this.onTap});
 
   final Visit visit;
   final VoidCallback onTap;
@@ -297,9 +273,7 @@ class _VisitCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       visit.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),

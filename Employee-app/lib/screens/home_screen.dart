@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/attendance.dart';
@@ -24,8 +23,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final EmployeeProfileStore _profileStore =
-      EmployeeProfileStore.instance;
+  final EmployeeProfileStore _profileStore = EmployeeProfileStore.instance;
 
   @override
   void initState() {
@@ -60,22 +58,18 @@ class _HomeScreenState extends State<HomeScreen> {
   void _checkOut() => _showAttendanceUnavailable('Check-out');
 
   void _openSalary() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SalaryScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SalaryScreen()));
   }
 
   void _newVisit() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const NewVisitScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const NewVisitScreen()));
   }
 
   void _openVisit(Visit visit) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VisitDetailScreen(visitId: visit.id),
-      ),
+      MaterialPageRoute(builder: (_) => VisitDetailScreen(visitId: visit.id)),
     );
   }
 
@@ -95,7 +89,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildPage(List<Visit> visits) {
     final attention = visits.where((v) => v.needsAttention).toList();
     final now = DateTime.now();
-    final visitsToday = visits.where((v) => v.visitDate != null && v.visitDate!.year == now.year && v.visitDate!.month == now.month && v.visitDate!.day == now.day).length;
+    final visitsToday = visits
+        .where(
+          (v) =>
+              v.visitDate != null &&
+              v.visitDate!.year == now.year &&
+              v.visitDate!.month == now.month &&
+              v.visitDate!.day == now.day,
+        )
+        .length;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -200,10 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ...attention.map(
                   (v) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: _AttentionCard(
-                      visit: v,
-                      onTap: () => _openVisit(v),
-                    ),
+                    child: _AttentionCard(visit: v, onTap: () => _openVisit(v)),
                   ),
                 ),
             ],
@@ -215,10 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _GreetingHeader extends StatelessWidget {
-  const _GreetingHeader({
-    required this.profileStore,
-    required this.onRetry,
-  });
+  const _GreetingHeader({required this.profileStore, required this.onRetry});
 
   final EmployeeProfileStore profileStore;
   final VoidCallback onRetry;
@@ -249,10 +245,7 @@ class _GreetingHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _greeting(),
-                style: const TextStyle(color: Colors.white70),
-              ),
+              Text(_greeting(), style: const TextStyle(color: Colors.white70)),
               const SizedBox(height: 2),
               Text(
                 profileStore.isLoading && !profileStore.hasProfile
@@ -269,18 +262,15 @@ class _GreetingHeader extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 [
-                  if (teamLead.isNotEmpty) 'Team Lead: $teamLead',
-                  if (territory.isNotEmpty) territory,
-                ].join(' · ').isEmpty
+                      if (teamLead.isNotEmpty) 'Team Lead: $teamLead',
+                      if (territory.isNotEmpty) territory,
+                    ].join(' · ').isEmpty
                     ? 'Employee profile'
                     : [
                         if (teamLead.isNotEmpty) 'Team Lead: $teamLead',
                         if (territory.isNotEmpty) territory,
                       ].join(' · '),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -291,10 +281,7 @@ class _GreetingHeader extends StatelessWidget {
                     const Expanded(
                       child: Text(
                         'Profile could not be loaded.',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                        ),
+                        style: TextStyle(color: Colors.white, fontSize: 11),
                       ),
                     ),
                     TextButton(
@@ -352,28 +339,22 @@ class _CheckInCard extends StatelessWidget {
 
     final (chip, message) = switch ((checkIn, checkOut)) {
       (null, _) => (
-          const StatusChip(
-            label: 'Not checked in',
-            color: AppColors.pending,
-          ),
-          '$shift · Attendance is blocked until live face verification '
-              'is configured',
-        ),
+        const StatusChip(label: 'Not checked in', color: AppColors.pending),
+        '$shift · Attendance is blocked until live face verification '
+            'is configured',
+      ),
       (final start?, null) => (
-          StatusChip(
-            label: 'Checked in ${formatTime(start)}',
-            color: AppColors.approved,
-          ),
-          'Location: ${today?.geo?.place ?? 'not recorded'}',
+        StatusChip(
+          label: 'Checked in ${formatTime(start)}',
+          color: AppColors.approved,
         ),
+        'Location: ${today?.geo?.place ?? 'not recorded'}',
+      ),
       (final start?, final end?) => (
-          const StatusChip(
-            label: 'Checked out',
-            color: AppColors.textSecondary,
-          ),
-          '${formatTime(start)} – ${formatTime(end)} · '
-              '${formatDuration(end.difference(start))} worked',
-        ),
+        const StatusChip(label: 'Checked out', color: AppColors.textSecondary),
+        '${formatTime(start)} – ${formatTime(end)} · '
+            '${formatDuration(end.difference(start))} worked',
+      ),
     };
 
     return Card(
@@ -452,16 +433,22 @@ class _MonthlyTargetCardState extends State<_MonthlyTargetCard> {
     try {
       final data = await ApiService.instance.getMyPerformance();
       final items = (data['performance'] as List?) ?? const [];
-      final supported = items.whereType<Map>().where((item) =>
-        item['calculation_available'] == true &&
-        item['achievement_percentage'] != null
-      ).toList();
+      final supported = items
+          .whereType<Map>()
+          .where(
+            (item) =>
+                item['calculation_available'] == true &&
+                item['achievement_percentage'] != null,
+          )
+          .toList();
       if (!mounted) return;
       setState(() {
         _progress = supported.isEmpty
             ? null
-            : (num.parse(supported.first['achievement_percentage'].toString()) / 100)
-                .clamp(0.0, 1.0).toDouble();
+            : (num.parse(supported.first['achievement_percentage'].toString()) /
+                      100)
+                  .clamp(0.0, 1.0)
+                  .toDouble();
         _loading = false;
       });
     } catch (_) {
@@ -478,7 +465,11 @@ class _MonthlyTargetCardState extends State<_MonthlyTargetCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _loading ? 'Loading...' : percent == null ? 'Not available' : '${(percent * 100).round()}%',
+            _loading
+                ? 'Loading...'
+                : percent == null
+                ? 'Not available'
+                : '${(percent * 100).round()}%',
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
@@ -562,10 +553,7 @@ class _QuickAction extends StatelessWidget {
 }
 
 class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({
-    required this.visit,
-    required this.onTap,
-  });
+  const _AttentionCard({required this.visit, required this.onTap});
 
   final Visit visit;
   final VoidCallback onTap;

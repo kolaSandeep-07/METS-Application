@@ -49,10 +49,8 @@ class _LoginScreenState extends State<LoginScreen> {
         final data = FieldForceData();
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute<void>(
-            builder: (_) => TeamLeadShell(
-              data: data,
-              login: () => const LoginScreen(),
-            ),
+            builder: (_) =>
+                TeamLeadShell(data: data, login: () => const LoginScreen()),
           ),
           (_) => false,
         );
@@ -64,9 +62,8 @@ class _LoginScreenState extends State<LoginScreen> {
         final message = error is ApiException
             ? error.message
             : error.toString();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -125,8 +122,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           validator: (value) =>
                               value == null || value.trim().isEmpty
-                                  ? 'Enter your registered login ID.'
-                                  : null,
+                              ? 'Enter your registered login ID.'
+                              : null,
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
@@ -151,10 +148,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          validator: (value) =>
-                              value == null || value.isEmpty
-                                  ? 'Enter your password.'
-                                  : null,
+                          validator: (value) => value == null || value.isEmpty
+                              ? 'Enter your password.'
+                              : null,
                         ),
                         const SizedBox(height: 22),
                         FilledButton(

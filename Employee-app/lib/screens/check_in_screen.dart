@@ -22,7 +22,6 @@ class _CheckInScreenState extends State<CheckInScreen> with LocationLoader {
     loadLocation();
   }
 
-
   @override
   Widget build(BuildContext context) {
     final failed = locationError != null;
@@ -53,11 +52,11 @@ class _CheckInScreenState extends State<CheckInScreen> with LocationLoader {
             children: [
               FilledButton(
                 // null = disabled, while loading or while the camera is open
-                onPressed: failed
-                    ? loadLocation
-                    : null,
+                onPressed: failed ? loadLocation : null,
                 child: Text(
-                  failed ? 'Try location again' : 'Face verification unavailable',
+                  failed
+                      ? 'Try location again'
+                      : 'Face verification unavailable',
                 ),
               ),
               const SizedBox(height: 10),

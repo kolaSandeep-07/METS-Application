@@ -27,7 +27,9 @@ class AttendanceStore extends ChangeNotifier {
       final now = DateTime.now();
       AttendanceDay? todayRecord;
       for (final day in _history) {
-        if (day.date.year == now.year && day.date.month == now.month && day.date.day == now.day) {
+        if (day.date.year == now.year &&
+            day.date.month == now.month &&
+            day.date.day == now.day) {
           todayRecord = day;
           break;
         }
@@ -47,12 +49,17 @@ class AttendanceStore extends ChangeNotifier {
       final value = json[key]?.toString();
       return value == null ? null : DateTime.tryParse(value)?.toLocal();
     }
-    final dateValue = DateTime.tryParse(json['attendance_date']?.toString() ?? '') ?? DateTime.now();
+
+    final dateValue =
+        DateTime.tryParse(json['attendance_date']?.toString() ?? '') ??
+        DateTime.now();
     final checkIn = parse('check_in');
     final checkOut = parse('check_out');
     return AttendanceDay(
       date: dateValue,
-      status: checkIn == null ? AttendanceStatus.absent : AttendanceStatus.present,
+      status: checkIn == null
+          ? AttendanceStatus.absent
+          : AttendanceStatus.present,
       checkIn: checkIn,
       checkOut: checkOut,
       details: json['is_approved'] == true ? 'Approved' : 'Pending approval',
@@ -61,7 +68,9 @@ class AttendanceStore extends ChangeNotifier {
 
   AttendanceMonth get currentMonth {
     final now = DateTime.now();
-    final days = _history.where((d) => d.date.year == now.year && d.date.month == now.month).toList();
+    final days = _history
+        .where((d) => d.date.year == now.year && d.date.month == now.month)
+        .toList();
     final totals = <AttendanceStatus, int>{};
     for (final day in days) {
       totals[day.status] = (totals[day.status] ?? 0) + 1;
@@ -74,12 +83,18 @@ class AttendanceStore extends ChangeNotifier {
   }
 
   AttendanceMonth monthFor(DateTime month) {
-    final days = _history.where((d) => d.date.year == month.year && d.date.month == month.month).toList();
+    final days = _history
+        .where((d) => d.date.year == month.year && d.date.month == month.month)
+        .toList();
     final totals = <AttendanceStatus, int>{};
     for (final day in days) {
       totals[day.status] = (totals[day.status] ?? 0) + 1;
     }
-    return AttendanceMonth(month: DateTime(month.year, month.month), totals: totals, days: days);
+    return AttendanceMonth(
+      month: DateTime(month.year, month.month),
+      totals: totals,
+      days: days,
+    );
   }
 
   void clear() {

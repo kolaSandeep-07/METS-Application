@@ -409,8 +409,7 @@ class SchematicMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label:
-        'Sample location map. ' +
-        markers.map((marker) => marker.label).join(', '),
+        'Sample location map. ${markers.map((marker) => marker.label).join(', ')}',
     child: ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(

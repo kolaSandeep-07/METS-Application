@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -171,10 +170,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
             padding: EdgeInsets.only(right: 16),
             child: Text(
               'Step 2 of 2',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
             ),
           ),
         ],
@@ -189,10 +185,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppColors.card,
-                border: Border.all(
-                  color: borderColor,
-                  width: 5,
-                ),
+                border: Border.all(color: borderColor, width: 5),
               ),
               clipBehavior: Clip.antiAlias,
               child: _buildCameraPreview(),
@@ -204,10 +197,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
 
           const SizedBox(height: 6),
@@ -215,9 +205,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-            ),
+            style: const TextStyle(color: AppColors.textSecondary),
           ),
 
           if (_cameraError != null) ...[
@@ -225,10 +213,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
             Text(
               _cameraError!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.correction,
-                fontSize: 13,
-              ),
+              style: const TextStyle(color: AppColors.correction, fontSize: 13),
             ),
           ],
 
@@ -236,10 +221,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
 
           Card(
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Column(
                 children: [
                   _CheckRow('Camera capture', captured),
@@ -270,16 +252,15 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
                 )
               else
                 FilledButton(
-                  onPressed: _initializing ||
-                          _scan == _Scan.scanning
+                  onPressed: _initializing || _scan == _Scan.scanning
                       ? null
                       : _capturePhoto,
                   child: Text(
                     _initializing
                         ? 'Starting camera...'
                         : _scan == _Scan.scanning
-                            ? 'Please wait...'
-                            : 'Capture selfie',
+                        ? 'Please wait...'
+                        : 'Capture selfie',
                   ),
                 ),
 
@@ -294,10 +275,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
                 'biometric verification. Face matching and liveness '
                 'must be integrated before production use.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ],
           ),
@@ -308,18 +286,11 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
 
   Widget _buildCameraPreview() {
     if (_photo != null) {
-      return Image.memory(
-        _photo!,
-        fit: BoxFit.cover,
-        width: 260,
-        height: 260,
-      );
+      return Image.memory(_photo!, fit: BoxFit.cover, width: 260, height: 260);
     }
 
     if (_initializing) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     final controller = _cameraController;
@@ -351,20 +322,12 @@ class _CheckRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, text, color) = switch (passed) {
       null => (
-          Icons.radio_button_unchecked,
-          'Not run',
-          AppColors.textSecondary,
-        ),
-      true => (
-          Icons.check_circle_outline,
-          'Passed',
-          AppColors.approved,
-        ),
-      false => (
-          Icons.cancel_outlined,
-          'Failed',
-          AppColors.correction,
-        ),
+        Icons.radio_button_unchecked,
+        'Not run',
+        AppColors.textSecondary,
+      ),
+      true => (Icons.check_circle_outline, 'Passed', AppColors.approved),
+      false => (Icons.cancel_outlined, 'Failed', AppColors.correction),
     };
 
     return Padding(
@@ -374,13 +337,7 @@ class _CheckRow extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: color),
           Expanded(child: Text(label)),
-          Text(
-            text,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-            ),
-          ),
+          Text(text, style: TextStyle(color: color, fontSize: 12)),
         ],
       ),
     );

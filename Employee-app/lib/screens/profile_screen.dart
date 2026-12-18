@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 
 import '../services/api_service.dart';
@@ -22,8 +21,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final EmployeeProfileStore _profileStore =
-      EmployeeProfileStore.instance;
+  final EmployeeProfileStore _profileStore = EmployeeProfileStore.instance;
 
   @override
   void initState() {
@@ -61,17 +59,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
         (route) => false,
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to log out: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to log out: $e')));
     }
   }
 
@@ -86,10 +81,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final role = profile?['role']?.toString() ?? 'Employee';
         final employeeCode = _profileStore.employeeCode;
 
-        const line = Divider(
-          height: 1,
-          color: AppColors.cardBorder,
-        );
+        const line = Divider(height: 1, color: AppColors.cardBorder);
 
         return ListView(
           padding: EdgeInsets.zero,
@@ -124,12 +116,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       Text(
                         '$role${employeeCode.isNotEmpty ? ' · $employeeCode' : ''}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                        ),
+                        style: const TextStyle(color: AppColors.textSecondary),
                       ),
-                      if (_profileStore.isLoading &&
-                          !_profileStore.hasProfile)
+                      if (_profileStore.isLoading && !_profileStore.hasProfile)
                         const Padding(
                           padding: EdgeInsets.all(8),
                           child: CircularProgressIndicator(),
@@ -144,9 +133,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => _profileStore.loadProfile(
-                            forceRefresh: true,
-                          ),
+                          onPressed: () =>
+                              _profileStore.loadProfile(forceRefresh: true),
                           child: const Text('Retry'),
                         ),
                       ],
@@ -195,15 +183,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           line,
                           InfoRow(
                             label: 'Joined',
-                            value: _displayDate(
-                              _profileStore.dateOfJoining,
-                            ),
+                            value: _displayDate(_profileStore.dateOfJoining),
                           ),
                           line,
-                          InfoRow(
-                            label: 'Shift',
-                            value: _shiftText(),
-                          ),
+                          InfoRow(label: 'Shift', value: _shiftText()),
                           line,
                           InfoRow(
                             label: 'Account status',
@@ -236,10 +219,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         line,
                         _MenuRow(
                           label: 'Change password',
-                          onTap: () => showComingSoon(
-                            context,
-                            'Change password',
-                          ),
+                          onTap: () =>
+                              showComingSoon(context, 'Change password'),
                         ),
                       ],
                     ),
@@ -248,9 +229,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(50),
                       foregroundColor: AppColors.correction,
-                      side: const BorderSide(
-                        color: AppColors.correction,
-                      ),
+                      side: const BorderSide(color: AppColors.correction),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -302,10 +281,7 @@ class _LocationCard extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
-                StatusChip(
-                  label: 'Consent given',
-                  color: AppColors.approved,
-                ),
+                StatusChip(label: 'Consent given', color: AppColors.approved),
               ],
             ),
             const SizedBox(height: 8),
@@ -313,19 +289,11 @@ class _LocationCard extends StatelessWidget {
               'Tracked only between check-in and check-out, Mon–Sat '
               '9:00 AM – 7:00 PM, every 5 minutes. Visible to your Team Lead '
               'and HR. Never tracked after check-out.',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
             TextButton(
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-              ),
-              onPressed: () => showComingSoon(
-                context,
-                'Tracking policy',
-              ),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => showComingSoon(context, 'Tracking policy'),
               child: const Text('View tracking policy'),
             ),
           ],
@@ -336,10 +304,7 @@ class _LocationCard extends StatelessWidget {
 }
 
 class _MenuRow extends StatelessWidget {
-  const _MenuRow({
-    required this.label,
-    required this.onTap,
-  });
+  const _MenuRow({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
@@ -349,17 +314,11 @@ class _MenuRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Expanded(child: Text(label)),
-            const Icon(
-              Icons.chevron_right,
-              color: AppColors.textSecondary,
-            ),
+            const Icon(Icons.chevron_right, color: AppColors.textSecondary),
           ],
         ),
       ),

@@ -69,7 +69,11 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
           onMap: _map,
           onTargets: () => _selectTab(_Tab.performance),
           onPayroll: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
+            const SnackBar(
+              content: Text(
+                'Payroll recommendations are not available in the current backend API.',
+              ),
+            ),
           ),
         ),
         _Tab.reviews => ReviewList(
@@ -89,14 +93,27 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
           data: data,
           onTeam: () => _selectTab(_Tab.team),
           onMonthly: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
+            const SnackBar(
+              content: Text(
+                'Payroll recommendations are not available in the current backend API.',
+              ),
+            ),
           ),
           onAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Team Lead personal attendance is not exposed by the current backend API.')),
+            const SnackBar(
+              content: Text(
+                'Team Lead personal attendance is not exposed by the current backend API.',
+              ),
+            ),
           ),
-          onEmployeeAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Open a team member to see the attendance record currently returned by the backend. Full history is being integrated.')),
-          ),
+          onEmployeeAttendance: () => ScaffoldMessenger.of(context)
+              .showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Open a team member to see the attendance record currently returned by the backend. Full history is being integrated.',
+                  ),
+                ),
+              ),
           onLogout: () async {
             await TeamLeadApiService.instance.logout();
             if (!context.mounted) return;

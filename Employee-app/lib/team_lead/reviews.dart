@@ -227,7 +227,9 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             children: [
               title('Location', size: 14),
               const SizedBox(height: 8),
-              const Caption('The visit history endpoint does not return outlet coordinates or photo GPS metadata. Location map is unavailable.'),
+              const Caption(
+                'The visit history endpoint does not return outlet coordinates or photo GPS metadata. Location map is unavailable.',
+              ),
             ],
           ),
         ),
@@ -430,7 +432,11 @@ class _DecisionFormState extends State<_DecisionForm> {
       Navigator.of(context).pop(true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(widget.data.loadError ?? 'The review could not be saved.')),
+        SnackBar(
+          content: Text(
+            widget.data.loadError ?? 'The review could not be saved.',
+          ),
+        ),
       );
     }
   }
@@ -595,13 +601,7 @@ class VisitOutcomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final decision = visit.decision!;
-    final (
-      heading,
-      helper,
-      effect,
-      icon,
-      color,
-    ) = switch (decision.status) {
+    final (heading, helper, effect, icon, color) = switch (decision.status) {
       VisitStatus.approved => (
         'Visit approved',
         'Decision recorded for ${visit.employee.firstName}.',
@@ -655,13 +655,17 @@ class VisitOutcomePage extends StatelessWidget {
               children: [
                 title('Saved review decision'),
                 const SizedBox(height: 8),
-                Text('The backend now records this visit as ${decision.status.label.toLowerCase()}.'),
+                Text(
+                  'The backend now records this visit as ${decision.status.label.toLowerCase()}.',
+                ),
                 if (decision.reason != null && decision.reason!.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Caption('Reason: ${decision.reason}', color: textMain),
                 ],
                 const SizedBox(height: 6),
-                const Caption('A detailed audit timeline is not currently returned to this screen.'),
+                const Caption(
+                  'A detailed audit timeline is not currently returned to this screen.',
+                ),
               ],
             ),
           ),

@@ -137,7 +137,9 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
       }
 
       final visitId = int.tryParse(saved['id'].toString()) ?? existingId;
-      if (visitId == null) throw ApiException('Server returned an invalid visit ID.');
+      if (visitId == null) {
+        throw ApiException('Server returned an invalid visit ID.');
+      }
       _pendingVisitId = visitId;
 
       for (var i = _uploadedPhotoCount; i < _photos.length; i++) {
@@ -159,16 +161,17 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
       Navigator.of(context).pop(true);
       messenger.showSnackBar(
         SnackBar(
-          content: Text(submit
-              ? 'Visit #$visitId submitted for approval.'
-              : 'Visit #$visitId saved as draft.'),
+          content: Text(
+            submit
+                ? 'Visit #$visitId submitted for approval.'
+                : 'Visit #$visitId saved as draft.',
+          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -210,17 +213,21 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
               ),
             const _FieldLabel('Visit date'),
             OutlinedButton.icon(
-              onPressed: _saving ? null : () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _visitDate,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                );
-                if (picked != null) setState(() => _visitDate = picked);
-              },
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _visitDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (picked != null) setState(() => _visitDate = picked);
+                    },
               icon: const Icon(Icons.calendar_today),
-              label: Text('${_visitDate.day.toString().padLeft(2, '0')}/${_visitDate.month.toString().padLeft(2, '0')}/${_visitDate.year}'),
+              label: Text(
+                '${_visitDate.day.toString().padLeft(2, '0')}/${_visitDate.month.toString().padLeft(2, '0')}/${_visitDate.year}',
+              ),
             ),
             const SizedBox(height: 14),
             const _FieldLabel('Party type'),
@@ -230,39 +237,52 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
                 DropdownMenuItem(value: 'Retailer', child: Text('Retailer')),
                 DropdownMenuItem(value: 'Customer', child: Text('Customer')),
               ],
-              onChanged: _saving || widget.editing != null ? null : (value) => setState(() {
-                _partyType = value!;
-                _customerId = null;
-                _retailerId = null;
-              }),
+              onChanged: _saving || widget.editing != null
+                  ? null
+                  : (value) => setState(() {
+                      _partyType = value!;
+                      _customerId = null;
+                      _retailerId = null;
+                    }),
             ),
             const SizedBox(height: 14),
             _FieldLabel(_partyType),
             DropdownButtonFormField<int>(
-              initialValue: parties.any((p) => p['id'] == selectedId) ? selectedId : null,
+              initialValue: parties.any((p) => p['id'] == selectedId)
+                  ? selectedId
+                  : null,
               isExpanded: true,
-              hint: Text(_loadingParties ? 'Loading...' : 'Select ${_partyType.toLowerCase()}'),
-              items: parties.map((party) {
-                final id = int.tryParse(party['id'].toString());
-                final label = _partyType == 'Customer'
-                    ? party['name']?.toString() ?? 'Customer'
-                    : party['shop_name']?.toString() ?? 'Retailer';
-                return DropdownMenuItem<int>(
-                  value: id,
-                  child: Text(label, overflow: TextOverflow.ellipsis),
-                );
-              }).where((item) => item.value != null).toList(),
-              onChanged: _saving || _loadingParties || widget.editing != null ? null : (value) {
-                setState(() {
-                  if (_partyType == 'Customer') {
-                    _customerId = value;
-                    _retailerId = null;
-                  } else {
-                    _retailerId = value;
-                    _customerId = null;
-                  }
-                });
-              },
+              hint: Text(
+                _loadingParties
+                    ? 'Loading...'
+                    : 'Select ${_partyType.toLowerCase()}',
+              ),
+              items: parties
+                  .map((party) {
+                    final id = int.tryParse(party['id'].toString());
+                    final label = _partyType == 'Customer'
+                        ? party['name']?.toString() ?? 'Customer'
+                        : party['shop_name']?.toString() ?? 'Retailer';
+                    return DropdownMenuItem<int>(
+                      value: id,
+                      child: Text(label, overflow: TextOverflow.ellipsis),
+                    );
+                  })
+                  .where((item) => item.value != null)
+                  .toList(),
+              onChanged: _saving || _loadingParties || widget.editing != null
+                  ? null
+                  : (value) {
+                      setState(() {
+                        if (_partyType == 'Customer') {
+                          _customerId = value;
+                          _retailerId = null;
+                        } else {
+                          _retailerId = value;
+                          _customerId = null;
+                        }
+                      });
+                    },
               validator: (_) => selectedId == null ? 'Select a party' : null,
             ),
             const SizedBox(height: 14),
@@ -270,8 +290,12 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
             DropdownButtonFormField<String>(
               initialValue: _purpose,
               isExpanded: true,
-              items: _purposes.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-              onChanged: _saving ? null : (value) => setState(() => _purpose = value!),
+              items: _purposes
+                  .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                  .toList(),
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _purpose = value!),
             ),
             const SizedBox(height: 14),
             const SizedBox(height: 14),
@@ -294,14 +318,21 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.memory(_photos[i], width: 92, height: 92, fit: BoxFit.cover),
+                        child: Image.memory(
+                          _photos[i],
+                          width: 92,
+                          height: 92,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                       Positioned(
                         right: 0,
                         top: 0,
                         child: IconButton.filled(
                           visualDensity: VisualDensity.compact,
-                          onPressed: _saving ? null : () => setState(() => _photos.removeAt(i)),
+                          onPressed: _saving
+                              ? null
+                              : () => setState(() => _photos.removeAt(i)),
                           icon: const Icon(Icons.close, size: 16),
                         ),
                       ),
@@ -349,7 +380,11 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
                 child: FilledButton(
                   onPressed: _saving ? null : () => _save(submit: true),
                   child: _saving
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Text('Submit for approval'),
                 ),
               ),
@@ -368,6 +403,9 @@ class _FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
-    child: Text(text, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+    child: Text(
+      text,
+      style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+    ),
   );
 }

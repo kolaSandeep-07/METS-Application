@@ -41,34 +41,46 @@ class ApiService {
 
   Future<http.Response> _get(String path) async {
     final token = await _authorizedToken();
-    return http.get(
-      Uri.parse('$baseUrl$path'),
-      headers: {'Accept': 'application/json', 'Authorization': 'Bearer $token'},
-    ).timeout(const Duration(seconds: 25));
+    return http
+        .get(
+          Uri.parse('$baseUrl$path'),
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        )
+        .timeout(const Duration(seconds: 25));
   }
 
   Future<http.Response> _post(String path, Map<String, dynamic> body) async {
     final token = await _authorizedToken();
-    return http.post(
-      Uri.parse('$baseUrl$path'),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode(body),
-    ).timeout(const Duration(seconds: 25));
+    return http
+        .post(
+          Uri.parse('$baseUrl$path'),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 25));
   }
 
   Future<Map<String, dynamic>> loginEmployee({
     required String identifier,
     required String password,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/auth/login'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'identifier': identifier.trim(), 'password': password}),
-    ).timeout(const Duration(seconds: 20));
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/auth/login'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'identifier': identifier.trim(),
+            'password': password,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
     final data = _decode(response);
     if (response.statusCode != 200) {
       throw ApiException(_detail(data, 'Login failed. Please try again.'));
@@ -84,7 +96,10 @@ class ApiService {
     await _storage.deleteAll();
     await _storage.write(key: 'access_token', value: token);
     await _storage.write(key: 'user_id', value: user['id'].toString());
-    await _storage.write(key: 'user_name', value: user['full_name']?.toString() ?? '');
+    await _storage.write(
+      key: 'user_name',
+      value: user['full_name']?.toString() ?? '',
+    );
     await _storage.write(key: 'user_role', value: user['role'].toString());
     return data;
   }
@@ -98,30 +113,56 @@ class ApiService {
     return data;
   }
 
-  Future<List<Map<String, dynamic>>> _listItems(String path, String label) async {
+  Future<List<Map<String, dynamic>>> _listItems(
+    String path,
+    String label,
+  ) async {
     final response = await _get(path);
     final data = _decode(response);
     if (response.statusCode != 200) {
       throw ApiException(_detail(data, 'Unable to load $label.'));
     }
     final items = data['items'];
-    if (items is! List) throw ApiException('Unexpected $label response format.');
-    return items.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    if (items is! List) {
+      throw ApiException('Unexpected $label response format.');
+    }
+    return items
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   Future<List<Map<String, dynamic>>> getVisits() =>
       _listItems('/visit-history/me?skip=0&limit=100', 'visits');
 
   Future<List<Map<String, dynamic>>> getCustomers({String? search}) {
-    final query = <String, String>{'skip': '0', 'limit': '100', 'is_active': 'true'};
-    if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
-    return _listItems('/customers?${Uri(queryParameters: query).query}', 'customers');
+    final query = <String, String>{
+      'skip': '0',
+      'limit': '100',
+      'is_active': 'true',
+    };
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    return _listItems(
+      '/customers?${Uri(queryParameters: query).query}',
+      'customers',
+    );
   }
 
   Future<List<Map<String, dynamic>>> getRetailers({String? search}) {
-    final query = <String, String>{'skip': '0', 'limit': '100', 'is_active': 'true'};
-    if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
-    return _listItems('/retailers?${Uri(queryParameters: query).query}', 'retailers');
+    final query = <String, String>{
+      'skip': '0',
+      'limit': '100',
+      'is_active': 'true',
+    };
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    return _listItems(
+      '/retailers?${Uri(queryParameters: query).query}',
+      'retailers',
+    );
   }
 
   Future<Map<String, dynamic>> createVisit({
@@ -157,19 +198,21 @@ class ApiService {
     required String purpose,
     String? notes,
   }) async {
-    final response = await http.patch(
-      Uri.parse('$baseUrl/visits/$visitId'),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${await _authorizedToken()}',
-      },
-      body: jsonEncode({
-        'visit_date': visitDate.toIso8601String().split('T').first,
-        'purpose': purpose,
-        'notes': notes,
-      }),
-    ).timeout(const Duration(seconds: 25));
+    final response = await http
+        .patch(
+          Uri.parse('$baseUrl/visits/$visitId'),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ${await _authorizedToken()}',
+          },
+          body: jsonEncode({
+            'visit_date': visitDate.toIso8601String().split('T').first,
+            'purpose': purpose,
+            'notes': notes,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
     final data = _decode(response);
     if (response.statusCode != 200) {
       throw ApiException(_detail(data, 'Unable to update visit.'));
@@ -192,12 +235,15 @@ class ApiService {
     required String fileName,
   }) async {
     final token = await _authorizedToken();
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('$baseUrl/visits/$visitId/evidence'),
-    )
-      ..headers['Authorization'] = 'Bearer $token'
-      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
+    final request =
+        http.MultipartRequest(
+            'POST',
+            Uri.parse('$baseUrl/visits/$visitId/evidence'),
+          )
+          ..headers['Authorization'] = 'Bearer $token'
+          ..files.add(
+            http.MultipartFile.fromBytes('file', bytes, filename: fileName),
+          );
     final streamed = await request.send().timeout(const Duration(seconds: 45));
     final response = await http.Response.fromStream(streamed);
     final data = _decode(response);
@@ -207,16 +253,25 @@ class ApiService {
     return data;
   }
 
-  Future<List<Map<String, dynamic>>> getAttendanceHistory({String? month}) async {
-    final path = month == null ? '/attendance/my-history' : '/attendance/my-history?month=$month';
+  Future<List<Map<String, dynamic>>> getAttendanceHistory({
+    String? month,
+  }) async {
+    final path = month == null
+        ? '/attendance/my-history'
+        : '/attendance/my-history?month=$month';
     final response = await _get(path);
     final data = response.body.isEmpty ? null : jsonDecode(response.body);
     if (response.statusCode != 200) {
       final message = data is Map ? data['detail']?.toString() : null;
       throw ApiException(message ?? 'Unable to load attendance history.');
     }
-    if (data is! List) throw ApiException('Unexpected attendance response format.');
-    return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    if (data is! List) {
+      throw ApiException('Unexpected attendance response format.');
+    }
+    return data
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   Future<List<Map<String, dynamic>>> getMyTargets({String? month}) async {
@@ -227,8 +282,13 @@ class ApiService {
       final message = data is Map ? data['detail']?.toString() : null;
       throw ApiException(message ?? 'Unable to load targets.');
     }
-    if (data is! List) throw ApiException('Unexpected targets response format.');
-    return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    if (data is! List) {
+      throw ApiException('Unexpected targets response format.');
+    }
+    return data
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   Future<Map<String, dynamic>> getMyPerformance() async {

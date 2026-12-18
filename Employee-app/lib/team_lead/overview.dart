@@ -7,7 +7,20 @@ import 'ui.dart';
 String _todayLabel() {
   final now = DateTime.now();
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   return '${weekdays[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
 }
 
@@ -76,7 +89,16 @@ class HomePage extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Initials(data.leadName.split(' ').where((part) => part.isNotEmpty).map((part) => part[0]).take(2).join(), size: 46, color: const Color(0xFF1B284D)),
+                      Initials(
+                        data.leadName
+                            .split(' ')
+                            .where((part) => part.isNotEmpty)
+                            .map((part) => part[0])
+                            .take(2)
+                            .join(),
+                        size: 46,
+                        color: const Color(0xFF1B284D),
+                      ),
                     ],
                   ),
                 ),
@@ -88,7 +110,10 @@ class HomePage extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: title('Today · ${_todayLabel()}', size: 14),
+                              child: title(
+                                'Today · ${_todayLabel()}',
+                                size: 14,
+                              ),
                             ),
                             StatusPill(
                               '${data.employees.length} in team',
@@ -124,7 +149,9 @@ class HomePage extends StatelessWidget {
               children: [
                 title('Team Lead attendance', size: 14),
                 const SizedBox(height: 6),
-                const Caption('Personal Team Lead check-in and check-out are not connected to a backend endpoint yet. Employee attendance records below are loaded from the server.'),
+                const Caption(
+                  'Personal Team Lead check-in and check-out are not connected to a backend endpoint yet. Employee attendance records below are loaded from the server.',
+                ),
               ],
             ),
           ),
@@ -216,7 +243,6 @@ class HomePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 9),
               ],
-
             ],
           ),
         ),
@@ -422,9 +448,14 @@ class TeamMapPage extends StatelessWidget {
             children: [
               Icon(Icons.location_disabled_outlined, size: 34, color: muted),
               SizedBox(height: 10),
-              Text('Live team locations are unavailable', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                'Live team locations are unavailable',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               SizedBox(height: 6),
-              Caption('The current Team Lead API provides attendance coordinates but does not provide a live location feed or map endpoint. No sample pins are shown.'),
+              Caption(
+                'The current Team Lead API provides attendance coordinates but does not provide a live location feed or map endpoint. No sample pins are shown.',
+              ),
             ],
           ),
         ),
@@ -440,9 +471,13 @@ class EmployeePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visits = data.visits.where((visit) => visit.employee.id == employee.id);
+    final visits = data.visits.where(
+      (visit) => visit.employee.id == employee.id,
+    );
     final pending = data.count(VisitStatus.pending, employee: employee);
-    final attendance = data.attendanceRecords.where((row) => row['employee_id'] == employee.profileId).firstOrNull;
+    final attendance = data.attendanceRecords
+        .where((row) => row['employee_id'] == employee.profileId)
+        .firstOrNull;
     return Scaffold(
       appBar: pageBar(
         employee.name,
@@ -463,7 +498,9 @@ class EmployeePage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           title('Market Executive', size: 14),
-                          Caption('${employee.id} · ${employee.area ?? 'Territory not assigned'}'),
+                          Caption(
+                            '${employee.id} · ${employee.area ?? 'Territory not assigned'}',
+                          ),
                         ],
                       ),
                     ),
@@ -472,7 +509,9 @@ class EmployeePage extends StatelessWidget {
                 const SizedBox(height: 5),
                 TextRow(
                   'Checked in',
-                  employee.checkIn == null ? employee.summary : '${employee.checkIn} · check-in recorded',
+                  employee.checkIn == null
+                      ? employee.summary
+                      : '${employee.checkIn} · check-in recorded',
                 ),
                 TextRow(
                   'Territory',
@@ -502,8 +541,9 @@ class EmployeePage extends StatelessWidget {
                   InkWell(
                     onTap: () async {
                       final reviewed = await openVisit(context, data, visit);
-                      if (context.mounted && reviewed == true)
+                      if (context.mounted && reviewed == true) {
                         Navigator.of(context).pop(true);
+                      }
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -537,9 +577,15 @@ class EmployeePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 title('Visit performance', size: 14),
-                Text('${employee.performance}% achievement on calculated visit targets'),
+                Text(
+                  '${employee.performance}% achievement on calculated visit targets',
+                ),
                 const SizedBox(height: 8),
-                LinearProgressIndicator(value: (employee.performance / 100).clamp(0.0, 1.0).toDouble()),
+                LinearProgressIndicator(
+                  value: (employee.performance / 100)
+                      .clamp(0.0, 1.0)
+                      .toDouble(),
+                ),
               ],
             ),
           ),
@@ -551,10 +597,25 @@ class EmployeePage extends StatelessWidget {
                 if (attendance == null)
                   const Caption('No attendance record was returned for today.')
                 else ...[
-                  TextRow('Date', attendance['attendance_date']?.toString() ?? '—'),
-                  TextRow('Check-in', attendance['check_in']?.toString() ?? '—', divider: true),
-                  TextRow('Check-out', attendance['check_out']?.toString() ?? 'Not checked out', divider: true),
-                  TextRow('Approval', attendance['approval_status']?.toString() ?? 'Pending', divider: true),
+                  TextRow(
+                    'Date',
+                    attendance['attendance_date']?.toString() ?? '—',
+                  ),
+                  TextRow(
+                    'Check-in',
+                    attendance['check_in']?.toString() ?? '—',
+                    divider: true,
+                  ),
+                  TextRow(
+                    'Check-out',
+                    attendance['check_out']?.toString() ?? 'Not checked out',
+                    divider: true,
+                  ),
+                  TextRow(
+                    'Approval',
+                    attendance['approval_status']?.toString() ?? 'Pending',
+                    divider: true,
+                  ),
                 ],
               ],
             ),
@@ -597,7 +658,16 @@ class ProfilePage extends StatelessWidget {
         color: surface,
         child: Column(
           children: [
-            Initials(data.leadName.split(' ').where((part) => part.isNotEmpty).map((part) => part[0]).take(2).join(), size: 68, color: blue),
+            Initials(
+              data.leadName
+                  .split(' ')
+                  .where((part) => part.isNotEmpty)
+                  .map((part) => part[0])
+                  .take(2)
+                  .join(),
+              size: 68,
+              color: blue,
+            ),
             const SizedBox(height: 10),
             title(data.leadName, size: 22),
             const SizedBox(height: 5),
@@ -613,7 +683,11 @@ class ProfilePage extends StatelessWidget {
               child: Column(
                 children: [
                   TextRow('Assigned employees', '${data.employees.length}'),
-                  TextRow('Pending visit reviews', '${data.count(VisitStatus.pending)}', divider: true),
+                  TextRow(
+                    'Pending visit reviews',
+                    '${data.count(VisitStatus.pending)}',
+                    divider: true,
+                  ),
                 ],
               ),
             ),

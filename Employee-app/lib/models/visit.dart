@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'geo_tag.dart';
@@ -190,11 +189,7 @@ class Visit {
       visitDate: DateTime.tryParse(json['visit_date']?.toString() ?? ''),
       history: ((json['history'] as List?) ?? const [])
           .whereType<Map>()
-          .map(
-            (item) => VisitEvent.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
-          )
+          .map((item) => VisitEvent.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
     );
   }
@@ -208,32 +203,32 @@ class Visit {
     final customerId = json['customer_id'];
     final retailerId = json['retailer_id'];
 
-    final visitDate = DateTime.tryParse(
-      json['visit_date']?.toString() ?? '',
-    );
+    final visitDate = DateTime.tryParse(json['visit_date']?.toString() ?? '');
 
     final dateLabel = visitDate == null
         ? 'Date unavailable'
         : '${visitDate.day.toString().padLeft(2, '0')}/'
-          '${visitDate.month.toString().padLeft(2, '0')}/'
-          '${visitDate.year}';
+              '${visitDate.month.toString().padLeft(2, '0')}/'
+              '${visitDate.year}';
 
     final resolvedCustomer = customerName ?? json['customer_name']?.toString();
     final resolvedRetailer = retailerName ?? json['retailer_name']?.toString();
     final partyName = customerId != null
-        ? (resolvedCustomer?.isNotEmpty == true ? resolvedCustomer! : 'Customer #$customerId')
+        ? (resolvedCustomer?.isNotEmpty == true
+              ? resolvedCustomer!
+              : 'Customer #$customerId')
         : retailerId != null
-            ? (resolvedRetailer?.isNotEmpty == true ? resolvedRetailer! : 'Retailer #$retailerId')
-            : 'Unassigned visit';
+        ? (resolvedRetailer?.isNotEmpty == true
+              ? resolvedRetailer!
+              : 'Retailer #$retailerId')
+        : 'Unassigned visit';
 
     return Visit(
       id: json['id'].toString(),
       outletName: partyName,
       area: '',
       outletType: customerId != null ? 'Customer' : 'Retailer',
-      status: VisitStatus.fromApi(
-        json['status']?.toString() ?? 'draft',
-      ),
+      status: VisitStatus.fromApi(json['status']?.toString() ?? 'draft'),
       timeLabel: dateLabel,
       purpose: json['purpose']?.toString() ?? '',
       customerId: int.tryParse(customerId?.toString() ?? ''),
