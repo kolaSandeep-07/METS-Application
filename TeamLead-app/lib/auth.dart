@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'face_camera.dart';
+import 'api_service.dart';
 import 'ui.dart';
 
 class LoginPage extends StatefulWidget {
@@ -13,12 +13,41 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _showPassword = false;
+  bool _busy = false;
 
-  void _continue() {
-    if (!_form.currentState!.validate()) return;
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _continue() async {
+    if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    openPage<void>(context, FaceVerificationPage(app: widget.app));
+    setState(() => _busy = true);
+    try {
+      await TeamLeadApiService.instance.login(
+        email: _email.text,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => widget.app()),
+        (_) => false,
+      );
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -51,7 +80,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 12),
                   title('FieldForce', size: 30),
                   const SizedBox(height: 5),
-                  const Caption('Team Lead frontend preview', color: textMain),
+                  const Caption('Team Lead secure sign in', color: textMain),
                 ],
               ),
             ),
@@ -75,25 +104,29 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'Team Lead ID',
-                      hintText: 'e.g. TL-DEMO-001',
+                      labelText: 'Work email',
+                      hintText: 'Enter your registered email',
                     ),
                     validator: (value) => (value?.trim().isEmpty ?? true)
-                        ? 'Enter a Team Lead ID.'
+                        ? 'Enter your work email.'
                         : null,
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
+                    controller: _password,
                     obscureText: !_showPassword,
                     autocorrect: false,
                     enableSuggestions: false,
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _continue(),
                     decoration: InputDecoration(
-                      labelText: 'Password (optional)',
-                      hintText: 'Leave blank or use test text',
+                      labelText: 'Password',
+                      hintText: 'Enter your account password',
                       suffixIcon: IconButton(
                         tooltip: _showPassword
                             ? 'Hide password'
@@ -109,13 +142,13 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  primary('Continue to face check', _continue),
+                  primary(_busy ? 'Signing in...' : 'Sign in', _busy ? null : _continue),
                   const SizedBox(height: 16),
                   const Panel(
                     color: background,
                     child: Note(
-                      'Use any fake Team Lead ID, such as TL-DEMO-001. '
-                      'Real credentials will be managed by the backend team.',
+                      'Sign in with your registered Team Lead email and password. '
+                      'Face matching is not used to grant access until a real provider is configured.',
                       icon: Icons.info_outline,
                     ),
                   ),
@@ -131,7 +164,7 @@ class _LoginPageState extends State<LoginPage> {
       child: Padding(
         padding: EdgeInsets.all(12),
         child: Text(
-          'v1.0 · Team Lead frontend preview',
+          'METS · Team Lead',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: muted),
         ),
