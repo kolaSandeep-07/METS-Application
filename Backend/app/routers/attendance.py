@@ -190,6 +190,7 @@ def check_out(
 
 
 
+@router.get("", response_model=list[AttendanceResponse])
 @router.get(
     "/my-history",
     response_model=list[AttendanceResponse]
