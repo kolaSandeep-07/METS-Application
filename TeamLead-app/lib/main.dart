@@ -176,11 +176,11 @@ class _TeamLeadShellState extends State<TeamLeadShell>
           onMonthly: () => ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
           ),
-          onAttendance: () =>
-              openPage<void>(context, LeadAttendanceReport(data: _fieldWork)),
-          onEmployeeAttendance: () => openPage<void>(
-            context,
-            EmployeeAttendanceDirectory(employees: data.employees),
+          onAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Team Lead personal attendance is not exposed by the current backend API.')),
+          ),
+          onEmployeeAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Open a team member to see the attendance record currently returned by the backend. Full history is being integrated.')),
           ),
           onLogout: () async {
             await TeamLeadApiService.instance.logout();
