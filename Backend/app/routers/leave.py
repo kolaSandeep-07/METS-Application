@@ -142,7 +142,10 @@ def get_team_leave_requests(
             EmployeeProfile,
             LeaveRequest.employee_id == EmployeeProfile.id
         )
-        .filter(EmployeeProfile.team_id == team.id)
+        .filter(
+            EmployeeProfile.team_id == team.id,
+            EmployeeProfile.is_active.is_(True),
+        )
         .order_by(LeaveRequest.created_at.desc())
         .offset(skip)
         .limit(limit)
@@ -180,7 +183,8 @@ def review_leave_request(
         )
         .filter(
             LeaveRequest.id == leave_id,
-            EmployeeProfile.team_id == team.id
+            EmployeeProfile.team_id == team.id,
+            EmployeeProfile.is_active.is_(True),
         )
         .first()
     )
@@ -197,16 +201,17 @@ def review_leave_request(
             detail="This leave request has already been reviewed"
         )
 
-    if request.decision == "rejected" and not request.reason:
+    review_reason = request.reason.strip() if request.reason else None
+    if request.decision == "rejected" and not review_reason:
         raise HTTPException(
             status_code=400,
-            detail="A reason is required when rejecting leave"
+            detail="A non-empty reason is required when rejecting leave"
         )
 
     leave.status = request.decision
     leave.reviewed_by = current_user.id
     leave.reviewed_at = datetime.now(timezone.utc)
-    leave.review_reason = request.reason
+    leave.review_reason = review_reason
 
     db.commit()
     db.refresh(leave)
