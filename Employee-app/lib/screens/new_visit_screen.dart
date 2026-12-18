@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/api_service.dart';
 import '../services/device_service.dart';
+import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 
@@ -50,6 +51,9 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
     final old = widget.editing;
     if (old != null) {
       _notesController.text = old.notes;
+      _customerId = old.customerId;
+      _retailerId = old.retailerId;
+      _partyType = old.customerId != null ? 'Customer' : 'Retailer';
       _purpose = _purposes.contains(old.purpose) ? old.purpose : 'Other';
       _visitDate = DateTime.tryParse(old.timeLabel) ?? DateTime.now();
     }
@@ -145,6 +149,7 @@ class _NewVisitScreenState extends State<NewVisitScreen> {
       if (submit) {
         await api.submitVisit(visitId);
       }
+      await VisitStore.instance.loadVisits(forceRefresh: true);
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
