@@ -313,7 +313,7 @@ def export_team_performance_csv(
             EmployeeProfile.team_id == team.id
         ).all()
         writer.writerow([
-            team.id, team.team_name, team.team_lead_user_id, len(rows),
+            team.id, safe_csv_text(team.team_name), team.team_lead_user_id, len(rows),
             sum(row.total_visits for row in rows),
             sum(row.approved_visits for row in rows),
             sum(row.pending_visits for row in rows),
