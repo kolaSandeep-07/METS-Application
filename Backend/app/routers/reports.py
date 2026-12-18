@@ -1,10 +1,13 @@
 import calendar
+import csv
+from io import StringIO
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Literal, Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -238,4 +241,41 @@ def team_performance(
 
     return TeamPerformanceReport(
         date_range=date_range, total=total, skip=skip, limit=limit, items=items
+    )
+
+@router.get("/employee-performance/export.csv")
+def export_employee_performance_csv(
+    team_id: Optional[int] = Query(None),
+    date_range: DateRange = Depends(get_date_range),
+    db: Session = Depends(get_db),
+    user: User = Depends(any_role),
+):
+    query = employee_stats_query(db, date_range)
+    if user.role == "employee":
+        query = query.filter(EmployeeProfile.user_id == user.id)
+    elif user.role == "team_lead":
+        query = query.filter(Team.team_lead_user_id == user.id)
+    if team_id is not None:
+        query = query.filter(EmployeeProfile.team_id == team_id)
+
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "employee_id", "employee_code", "employee_name", "team_id", "team_name",
+        "total_visits", "approved_visits", "pending_visits", "rejected_visits",
+        "correction_requested_visits",
+    ])
+    for row in query.order_by(User.full_name).all():
+        writer.writerow([
+            row.employee_id, row.employee_code, row.full_name, row.team_id,
+            row.team_name or "", row.total_visits, row.approved_visits,
+            row.pending_visits, row.rejected_visits, row.correction_requested_visits,
+        ])
+
+    output.seek(0)
+    filename = f"employee-performance-{date_range.start_date}-{date_range.end_date}.csv"
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
