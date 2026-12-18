@@ -333,25 +333,48 @@ def get_admin_dashboard_summary(
 
     total_employees = (
         db.query(func.count(EmployeeProfile.id))
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .scalar()
-    )
+    ) or 0
 
     total_teams = (
         db.query(func.count(Team.id))
+        .filter(Team.is_active.is_(True))
         .scalar()
-    )
+    ) or 0
 
     employees_checked_in_today = (
         db.query(func.count(func.distinct(Attendance.employee_id)))
-        .filter(Attendance.attendance_date == today)
+        .join(EmployeeProfile, EmployeeProfile.id == Attendance.employee_id)
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            Attendance.attendance_date == today,
+            Attendance.check_in.isnot(None),
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .scalar()
-    )
+    ) or 0
 
     pending_approvals = (
         db.query(func.count(Attendance.id))
-        .filter(Attendance.approval_status == "pending")
+        .join(EmployeeProfile, EmployeeProfile.id == Attendance.employee_id)
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            Attendance.attendance_date == today,
+            Attendance.check_in.isnot(None),
+            Attendance.approval_status == "pending",
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+        )
         .scalar()
-    )
+    ) or 0
 
     return {
         "total_employees": total_employees,
