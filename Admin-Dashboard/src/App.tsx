@@ -52,13 +52,14 @@ function App() {
   const loadAdminData = async () => {
     setApiLoading(true); setApiError('')
     try {
-      const [summary, rawEmployees, rawTeams] = await Promise.all([
+      const [summary, rawEmployees, rawTeams, rawLeads] = await Promise.all([
         api.get<DashboardSummary>('/admin/dashboard-summary'),
         api.get<any[]>('/admin/employees?skip=0&limit=200'),
         api.get<any[]>('/admin/teams'),
+        api.get<any[]>('/admin/team-leads?skip=0&limit=200'),
       ])
       setDashboardSummary(summary)
-      setEmployeeData(rawEmployees.map((e: any) => ({ name:e.full_name, id:e.employee_code, employeeCode:e.employee_code, role:'Market Executive', team:e.territory || 'Unassigned', location:e.territory || '—', status:e.is_active?'Active':'Inactive', lead:'—', joined:'—', face:(e.full_name || '?').split(/\\s+/).map((p:string)=>p[0]).join('').slice(0,2).toUpperCase(), email:e.email, phone:e.mobile, apiId:e.id, userId:e.user_id })))
+      setEmployeeData([...rawEmployees.map((e: any) => ({ name:e.full_name, id:e.employee_code, employeeCode:e.employee_code, role:'Market Executive', team:e.territory || 'Unassigned', location:e.territory || '—', status:e.is_active?'Active':'Inactive', lead:'—', joined:'—', face:(e.full_name || '?').split(/\\s+/).map((p:string)=>p[0]).join('').slice(0,2).toUpperCase(), email:e.email, phone:e.mobile, apiId:e.id, userId:e.user_id })), ...rawLeads.map((e:any)=>({name:e.full_name,id:e.team_lead_code || String(e.user_id),role:'Team Lead',team:e.team_name || 'Unassigned',location:'—',status:e.is_active?'Active':'Inactive',lead:'—',joined:'—',face:(e.full_name || '?').split(/\\s+/).map((p:string)=>p[0]).join('').slice(0,2).toUpperCase(),email:e.email,phone:e.mobile,userId:e.user_id}))])
       setTeamDirectory(rawTeams.map((t: any) => ({ name:t.team_name, lead:String(t.team_lead_user_id ?? 'Unassigned'), members:'—', territories:t.territory || '—', schedule:'—', status:t.is_active?'Active':'Inactive', apiId:t.id, teamLeadUserId:t.team_lead_user_id })))
     } catch (error) { const message = error instanceof Error ? error.message : 'Unable to load admin data'; setApiError(message); notify(message) }
     finally { setApiLoading(false) }
