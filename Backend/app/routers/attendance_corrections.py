@@ -19,6 +19,14 @@ from app.schemas.attendance_correction import (
 router = APIRouter(prefix="/attendance/corrections", tags=["Attendance Corrections"])
 
 
+def normalize_timestamp(value):
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 @router.post("", response_model=AttendanceCorrectionResponse, status_code=201)
 def request_correction(
     data: AttendanceCorrectionCreate,
@@ -49,8 +57,8 @@ def request_correction(
     if pending:
         raise HTTPException(status_code=409, detail="A correction request is already pending")
 
-    corrected_in = data.proposed_check_in or attendance.check_in
-    corrected_out = data.proposed_check_out or attendance.check_out
+    corrected_in = normalize_timestamp(data.proposed_check_in or attendance.check_in)
+    corrected_out = normalize_timestamp(data.proposed_check_out or attendance.check_out)
     if corrected_out is not None and corrected_out <= corrected_in:
         raise HTTPException(status_code=422, detail="Corrected check-out must be after check-in")
 
@@ -164,8 +172,8 @@ def review_correction(
 
     attendance = db.query(Attendance).filter(Attendance.id == correction.attendance_id).first()
     if data.decision == "approved":
-        new_check_in = correction.proposed_check_in or attendance.check_in
-        new_check_out = correction.proposed_check_out or attendance.check_out
+        new_check_in = normalize_timestamp(correction.proposed_check_in or attendance.check_in)
+        new_check_out = normalize_timestamp(correction.proposed_check_out or attendance.check_out)
         if new_check_out is not None and new_check_out <= new_check_in:
             raise HTTPException(status_code=409, detail="Correction would make check-out earlier than check-in")
         attendance.check_in = new_check_in
