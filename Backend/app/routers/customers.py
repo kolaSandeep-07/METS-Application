@@ -27,12 +27,25 @@ def visible_customers(db: Session, user: User):
         team_user_ids = (
             db.query(EmployeeProfile.user_id)
             .join(Team, EmployeeProfile.team_id == Team.id)
-            .filter(Team.team_lead_user_id == user.id)
+            .join(User, User.id == EmployeeProfile.user_id)
+            .filter(
+                Team.team_lead_user_id == user.id,
+                Team.is_active.is_(True),
+                EmployeeProfile.is_active.is_(True),
+                User.is_active.is_(True),
+                User.role == "employee",
+            )
         )
         return query.filter(or_(
             Customer.created_by == user.id,
             Customer.created_by.in_(team_user_ids)
         ))
+    active_profile = db.query(EmployeeProfile.id).filter(
+        EmployeeProfile.user_id == user.id,
+        EmployeeProfile.is_active.is_(True),
+    ).first()
+    if not active_profile:
+        raise HTTPException(status_code=403, detail="An active employee profile is required.")
     return query.filter(Customer.created_by == user.id)
 
 
