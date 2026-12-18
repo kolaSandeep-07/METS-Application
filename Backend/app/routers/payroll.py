@@ -1,10 +1,11 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, require_roles
 from app.models.employee import EmployeeProfile
 from app.models.payroll import EmployeeSalaryAssignment, SalaryStructure
-from app.models.team import Team
 from app.models.user import User
 from app.schemas.payroll import (
     SalaryAssignmentCreate, SalaryAssignmentResponse,
@@ -87,18 +88,10 @@ def assign_employee_salary(
     # two simultaneously applicable salary assignments.
     overlap = db.query(EmployeeSalaryAssignment.id).filter(
         EmployeeSalaryAssignment.employee_id == data.employee_id,
-        EmployeeSalaryAssignment.effective_from <= (data.effective_to or data.effective_from.replace(year=9999)),
+        EmployeeSalaryAssignment.effective_from <= (data.effective_to or date.max),
+        (EmployeeSalaryAssignment.effective_to.is_(None)) |
+        (EmployeeSalaryAssignment.effective_to >= data.effective_from),
     )
-    if data.effective_to:
-        overlap = overlap.filter(
-            (EmployeeSalaryAssignment.effective_to.is_(None)) |
-            (EmployeeSalaryAssignment.effective_to >= data.effective_from)
-        )
-    else:
-        overlap = overlap.filter(
-            (EmployeeSalaryAssignment.effective_to.is_(None)) |
-            (EmployeeSalaryAssignment.effective_to >= data.effective_from)
-        )
     if overlap.first():
         raise HTTPException(status_code=409, detail="An overlapping salary assignment already exists")
 
