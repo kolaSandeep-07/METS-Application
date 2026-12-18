@@ -218,10 +218,12 @@ class Visit {
           '${visitDate.month.toString().padLeft(2, '0')}/'
           '${visitDate.year}';
 
+    final resolvedCustomer = customerName ?? json['customer_name']?.toString();
+    final resolvedRetailer = retailerName ?? json['retailer_name']?.toString();
     final partyName = customerId != null
-        ? (customerName?.isNotEmpty == true ? customerName! : 'Customer #$customerId')
+        ? (resolvedCustomer?.isNotEmpty == true ? resolvedCustomer! : 'Customer #$customerId')
         : retailerId != null
-            ? (retailerName?.isNotEmpty == true ? retailerName! : 'Retailer #$retailerId')
+            ? (resolvedRetailer?.isNotEmpty == true ? resolvedRetailer! : 'Retailer #$retailerId')
             : 'Unassigned visit';
 
     return Visit(
