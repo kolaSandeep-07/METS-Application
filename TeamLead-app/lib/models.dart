@@ -147,7 +147,7 @@ class FieldForceData extends ChangeNotifier {
         final perf = performanceRecords.where((r) => _int(r['employee_user_id']) == userId).firstOrNull;
         final perfItems = (perf?['performance'] as List?)?.whereType<Map<String,dynamic>>().toList() ?? [];
         final visitMetric = perfItems.where((p) => p['metric'] == 'visits' && p['calculation_available'] == true).firstOrNull;
-        final achieved = visitMetric == null ? 0 : (_num(visitMetric['achieved_value'])?.toInt() ?? 0);
+        final targetValue = visitMetric == null ? 0 : (_num(visitMetric['target_value'])?.toInt() ?? 0);
         final percentage = visitMetric == null ? 0 : (_num(visitMetric['achievement_percentage'])?.round() ?? 0);
         final visitsCount = visitRows.where((v) => _int(v['employee_user_id']) == userId).length;
         return Employee(
@@ -159,7 +159,7 @@ class FieldForceData extends ChangeNotifier {
           checkIn: checkInTime == null ? null : _time(checkInTime),
           area: row['territory']?.toString(),
           visits: visitsCount,
-          planned: achieved,
+          planned: targetValue,
           userId: userId,
           profileId: profileId,
           email: row['email']?.toString(),
