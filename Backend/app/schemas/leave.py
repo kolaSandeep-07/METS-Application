@@ -44,3 +44,4 @@ class LeaveSummaryResponse(BaseModel):
     pending_requests: int
     approved_requests: int
     rejected_requests: int
+    cancelled_requests: int = 0
