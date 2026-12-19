@@ -495,7 +495,7 @@ def export_payroll_period_csv(period_id: int, db: Session = Depends(get_db),
     writer = csv.writer(output)
     writer.writerow([
         "payroll_period_id", "period_start", "period_end", "employee_profile_id",
-        "gross_pay", "net_pay", "earnings_json", "deductions_json",
+        "gross_pay", "net_pay", "earnings_json", "deductions_json", "leave_snapshot_json",
         "verification_status", "payment_status", "hold_reason",
     ])
     for record in records:
@@ -504,6 +504,7 @@ def export_payroll_period_csv(period_id: int, db: Session = Depends(get_db),
             record.employee_id, str(record.gross_pay), str(record.net_pay),
             json.dumps(record.earnings, sort_keys=True),
             json.dumps(record.deductions, sort_keys=True),
+            json.dumps(record.leave_snapshot, sort_keys=True),
             record.verification_status, record.payment_status, safe_csv_text(record.hold_reason),
         ])
     output.seek(0)
