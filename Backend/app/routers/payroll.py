@@ -1,7 +1,7 @@
-from datetime import date, datetime, time, timezone
+import csv\nfrom io import StringIO\nfrom datetime import date, datetime, time, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query\nfrom fastapi.responses import StreamingResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -427,6 +427,37 @@ def reverse_payroll_payment(record_id: int, data: PayrollReversalRequest,
     db.commit()
     db.refresh(payment)
     return payment
+
+
+
+@router.get("/periods/{period_id}/report.csv")
+def export_payroll_period_csv(period_id: int, db: Session = Depends(get_db),
+                              current_user: User = Depends(admin_only)):
+    period = _period_or_404(db, period_id)
+    records = db.query(PayrollRecord).filter(
+        PayrollRecord.payroll_period_id == period.id
+    ).order_by(PayrollRecord.employee_id).all()
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "payroll_period_id", "period_start", "period_end", "employee_profile_id",
+        "gross_pay", "net_pay", "earnings_json", "deductions_json",
+        "verification_status", "payment_status", "hold_reason",
+    ])
+    for record in records:
+        writer.writerow([
+            period.id, period.period_start.isoformat(), period.period_end.isoformat(),
+            record.employee_id, str(record.gross_pay), str(record.net_pay),
+            __import__("json").dumps(record.earnings, sort_keys=True),
+            __import__("json").dumps(record.deductions, sort_keys=True),
+            record.verification_status, record.payment_status, record.hold_reason or "",
+        ])
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=mets-payroll-period-{period.id}.csv"},
+    )
 
 
 @router.get("/team/pending", response_model=list[PayrollRecordResponse])
