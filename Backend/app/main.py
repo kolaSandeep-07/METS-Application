@@ -139,25 +139,6 @@ async def audit_write_requests(request, call_next):
     return response
 
 
-# --------------------------------------------------
-# CORS CONFIGURATION
-# Keep CORS outermost so browser clients also receive
-# CORS headers on handled and unhandled API errors.
-# --------------------------------------------------
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:57447",
-        "http://127.0.0.1:57447",
-    ],
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # --------------------------------------------------
 # HEALTH ENDPOINTS
@@ -232,6 +213,29 @@ for api_router in API_ROUTERS:
         api_router,
         prefix="/api/v1"
     )
+
+
+# --------------------------------------------------
+# GLOBAL CORS WRAPPER
+# Wrap the complete ASGI application so CORS headers are
+# also applied to unhandled 500 responses from API routes.
+# This lets browser clients display the real API error
+# instead of reporting a misleading network/CORS failure.
+# --------------------------------------------------
+
+app = CORSMiddleware(
+    app=app,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:57447",
+        "http://127.0.0.1:57447",
+    ],
+    allow_origin_regex=r"^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # --------------------------------------------------
