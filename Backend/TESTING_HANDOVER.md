@@ -64,7 +64,7 @@ python create_team_lead.py
 Start the API:
 
 ```powershell
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 0.0.0.0
 ```
 
 Check:
@@ -170,7 +170,7 @@ flutter test
 flutter run -d chrome
 ```
 
-Verify login, profile, customers/retailers, visit draft/edit/submit, photo upload, visit history, target progress, attendance history, salary statements and logout. Test camera/GPS and background behavior on a physical Android device separately. Attendance check-in/out are expected to remain blocked until face/liveness is configured.
+Verify login, profile, customers/retailers, visit draft/edit/submit, photo upload, visit history, target progress, attendance history, salary statements and logout. Test camera/GPS and background behavior on a physical Android device separately. For a physical device, run `flutter run --dart-define=API_BASE_URL=http://<PC-LAN-IP>:8000/api/v1` and ensure the phone and PC are on the same trusted LAN. Attendance check-in/out are expected to remain blocked until face/liveness is configured.
 
 ### Team Lead Flutter app
 
@@ -183,7 +183,7 @@ flutter test
 flutter run -d chrome
 ```
 
-Verify login, team roster, attendance, leave, visit approvals/rejections/corrections, performance, payroll verification, team isolation and logout.
+Verify login, team roster, attendance approve/reject (rejection reason required), leave, visit approvals/rejections/corrections, performance, payroll verification, team isolation and logout. For a physical device, pass the same `API_BASE_URL` dart-define with the PC LAN IP.
 
 ## 9. Handover result template
 
