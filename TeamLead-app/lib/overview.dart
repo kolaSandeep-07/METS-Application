@@ -377,6 +377,9 @@ class _TeamPageState extends State<TeamPage> {
         _ => true,
       },
     );
+    final pendingAttendance = data.attendanceRecords
+        .where((record) => record['approval_status'] == 'pending')
+        .toList();
     return Column(
       children: [
         ColoredBox(
@@ -418,9 +421,6 @@ class _TeamPageState extends State<TeamPage> {
               AttendanceCounts(
                 Attendance.values.map(data.attendanceCount).toList(),
               ),
-              final pendingAttendance = data.attendanceRecords
-                  .where((record) => record['approval_status'] == 'pending')
-                  .toList();
               if (pendingAttendance.isNotEmpty) ...[
                 Panel(
                   child: Column(
