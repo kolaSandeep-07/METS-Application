@@ -24,8 +24,33 @@ async function request<T>(path:string, options:RequestInit = {}):Promise<T>{
  }
  return body as T
 }
+async function download(path:string, filename:string):Promise<void>{
+ const headers=new Headers({Accept:'text/csv, application/octet-stream'})
+ const token=getAdminSession()
+ if(token) headers.set('Authorization',`Bearer ${token}`)
+ let response:Response
+ try { response=await fetch(`${API_BASE_URL}${path}`,{headers}) }
+ catch { throw new Error(`Cannot reach METS API at ${API_BASE_URL}.`) }
+ if(!response.ok){
+   const raw=await response.text()
+   let detail:string|undefined
+   try { const body=JSON.parse(raw); detail=typeof body?.detail==='string'?body.detail:undefined } catch {}
+   if(response.status===401) clearAdminSession()
+   throw new Error(detail || `Export failed (${response.status})`)
+ }
+ const blob=await response.blob()
+ const objectUrl=URL.createObjectURL(blob)
+ const anchor=document.createElement('a')
+ anchor.href=objectUrl
+ anchor.download=filename
+ document.body.appendChild(anchor)
+ anchor.click()
+ anchor.remove()
+ URL.revokeObjectURL(objectUrl)
+}
 export const api={
  get:<T>(path:string)=>request<T>(path),
  post:<T=unknown>(path:string,data:unknown)=>request<T>(path,{method:'POST',body:JSON.stringify(data)}),
  patch:<T=unknown>(path:string,data:unknown)=>request<T>(path,{method:'PATCH',body:JSON.stringify(data)}),
+ download,
 }
