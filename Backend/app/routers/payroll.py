@@ -1,4 +1,5 @@
 import csv
+import json
 from io import StringIO
 from datetime import date, datetime, time, timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -35,6 +36,13 @@ CENT = Decimal("0.01")
 
 def money(value):
     return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def safe_csv_text(value):
+    text_value = "" if value is None else str(value)
+    if text_value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+        return "'" + text_value
+    return text_value
 
 
 def _period_or_404(db, period_id):
@@ -451,9 +459,9 @@ def export_payroll_period_csv(period_id: int, db: Session = Depends(get_db),
         writer.writerow([
             period.id, period.period_start.isoformat(), period.period_end.isoformat(),
             record.employee_id, str(record.gross_pay), str(record.net_pay),
-            __import__("json").dumps(record.earnings, sort_keys=True),
-            __import__("json").dumps(record.deductions, sort_keys=True),
-            record.verification_status, record.payment_status, record.hold_reason or "",
+            json.dumps(record.earnings, sort_keys=True),
+            json.dumps(record.deductions, sort_keys=True),
+            record.verification_status, record.payment_status, safe_csv_text(record.hold_reason),
         ])
     output.seek(0)
     return StreamingResponse(
