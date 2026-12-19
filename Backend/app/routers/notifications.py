@@ -13,6 +13,7 @@ from app.schemas.notification import (
     NotificationResponse,
     NotificationListResponse,
     NotificationMessageResponse,
+    NotificationReadUpdate,
 )
 
 router = APIRouter(
@@ -23,6 +24,7 @@ router = APIRouter(
 all_roles = require_roles("employee", "team_lead", "admin")
 
 
+@router.get("", response_model=NotificationListResponse)
 @router.get("/me", response_model=NotificationListResponse)
 def get_my_notifications(
     unread_only: bool = False,
@@ -64,6 +66,32 @@ def get_my_notifications(
         unread_count=unread_count,
         items=notifications
     )
+
+
+@router.patch("/{notification_id}", response_model=NotificationResponse)
+def update_notification_read_state(
+    notification_id: int,
+    data: NotificationReadUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(all_roles),
+):
+    """Update only the authenticated user's notification read state."""
+    notification = (
+        db.query(Notification)
+        .filter(
+            Notification.id == notification_id,
+            Notification.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not notification:
+        raise HTTPException(status_code=404, detail="Notification not found")
+
+    notification.is_read = data.is_read
+    notification.read_at = datetime.now(timezone.utc) if data.is_read else None
+    db.commit()
+    db.refresh(notification)
+    return notification
 
 
 @router.get("/unread-count")
