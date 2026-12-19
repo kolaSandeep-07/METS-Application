@@ -341,7 +341,7 @@ class _TeamPageState extends State<TeamPage> {
         ),
       );
       controller.dispose();
-      if (reason == null || reason!.trim().isEmpty) return;
+      if (reason?.trim().isEmpty ?? true) return;
     }
     final attendanceId = int.tryParse(
       record['attendance_id']?.toString() ?? record['id']?.toString() ?? '',
@@ -354,7 +354,7 @@ class _TeamPageState extends State<TeamPage> {
         reason: reason,
       );
       await widget.data.load();
-      if (!mounted) return;
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Attendance $decision successfully.')),
       );
