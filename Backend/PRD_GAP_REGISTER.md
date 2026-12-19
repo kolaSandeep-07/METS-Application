@@ -240,3 +240,8 @@ Remaining database/QA conditions:
 - The new payroll lifecycle tables must be created in the isolated QA database. `create_tables.py` creates missing tables on a fresh QA schema; it does not upgrade existing tables. A reviewed migration is required for an existing shared schema.
 - Verify the lifecycle with PostgreSQL, including Team Lead team isolation, approval gating, hold/release, payment idempotency/reference uniqueness, reversal, and employee statement privacy.
 - No attendance/leave proration, statutory deductions, or unconfigured incentive thresholds are invented. Company-approved values must be entered as salary structure configuration before payroll calculation.
+
+
+## Superseding status correction — 19 December 2026
+
+Earlier observations in this register describe earlier commits and must not be read as the current source state. The current branch now has `/api/v1` canonical routing, the three clients have partial/live API integrations as summarized in `INTEGRATION_MATRIX.md`, and the SRS-defined payroll period → draft calculation → Team Lead verification → Admin approval → payment/hold/reversal → employee statement workflow is implemented. The remaining known work is PostgreSQL QA/migration review, cross-layer functional/security testing, face/liveness provider, push provider, GPS/offline refinements, remaining frontend screens/actions, and PDF/Excel report formats. Cloud deployment is explicitly on hold. See `TESTING_HANDOVER.md` for test execution steps.
