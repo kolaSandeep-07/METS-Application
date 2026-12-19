@@ -130,7 +130,8 @@ pytest -q
 - Login with Admin, Team Lead and Employee; verify role-specific routes return 403 for unauthorized roles.
 - Verify inactive users and inactive employee/team-lead profiles cannot use existing tokens.
 - Verify employee A cannot access employee B's profile, visits, evidence, attendance, or salary statements.
-- Verify Team Lead A cannot read or verify Team Lead B's employees or payroll records.\n- In Team Lead → My Team, approve a pending attendance record and reject another with a reason; confirm a second review returns conflict and cross-team IDs are hidden.
+- Verify Team Lead A cannot read or verify Team Lead B's employees or payroll records.
+- In Team Lead → My Team, approve a pending attendance record and reject another with a reason; confirm a second review returns conflict and cross-team IDs are hidden.
 - Visit flow: create draft → edit draft → upload evidence → submit → Team Lead approve/reject/request correction → employee resubmit correction → inspect approval history and notification.
 - Evidence: test allowed JPEG/PNG, unsupported type, oversize file, unauthorized visit, download authorization and failed DB commit cleanup.
 - GPS: start twice and confirm one active session; submit valid/invalid coordinates, stale timestamps and duplicate/offline events; record unsupported idempotency behavior as a gap if observed.
