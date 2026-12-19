@@ -52,5 +52,6 @@ export const api={
  get:<T>(path:string)=>request<T>(path),
  post:<T=unknown>(path:string,data:unknown)=>request<T>(path,{method:'POST',body:JSON.stringify(data)}),
  patch:<T=unknown>(path:string,data:unknown)=>request<T>(path,{method:'PATCH',body:JSON.stringify(data)}),
+ delete:<T=unknown>(path:string)=>request<T>(path,{method:'DELETE'}),
  download,
 }
