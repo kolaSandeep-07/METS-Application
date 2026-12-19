@@ -52,7 +52,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   children: [
                     Icon(Icons.receipt_long_outlined, size: 44, color: AppColors.textSecondary),
                     SizedBox(height: 12),
-                    Text('No paid salary statements are available yet.',
+                    Text('No salary statements are available yet.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                     SizedBox(height: 8),
