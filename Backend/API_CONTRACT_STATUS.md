@@ -34,7 +34,7 @@ All paths below are prefixed with `/api/v1`.
 | Team attendance | `/team-leads/attendance*`, employee attendance history and review routes | Team-scoped; verify with PostgreSQL QA data. |
 | GPS tracking | `POST /tracking/start`, `POST /tracking/location`, `POST /tracking/stop`, `GET /tracking/live`, `GET /tracking/history/{employee_id}` | Start is idempotent for an existing active session. |
 | Visits | `POST /visits`, `GET /visits`, `GET /visits/{visit_id}`, `PUT/PATCH /visits/{visit_id}`, `POST /visits/{visit_id}/submit` | Employee-owned creation/editing; role-scoped reads. |
-| Visit evidence | `/visits/{visit_id}/evidence*` | Development local storage; production private object storage not configured. |
+| Visit evidence | `/visits/{visit_id}/evidence*` | Private local storage for development; optional private S3 adapter streams through authenticated visit-scoped routes. Production bucket/IAM/retention still need configuration. |
 | Visit approvals | `GET /approvals/pending`, `POST /approvals/{visit_id}/approve`, `/reject`, `/request-correction`, `GET /approvals/{visit_id}/history` | Team Lead review; state and scope checks. |
 | Targets | `/targets*`, `GET /targets/achievement` | Achievement summary supports role-scoped team/employee target assignments and period filtering. Only approved-visit progress is calculated; unsupported metrics return `calculation_available: false`. |
 | Performance | `GET /performance/me`, `GET /performance/team`, `GET /performance/admin-summary` | Approved-visit metric is calculated; other metric definitions/team target attribution are incomplete. |
@@ -50,7 +50,7 @@ All paths below are prefixed with `/api/v1`.
 1. No reviewed Alembic revision exists. A schema baseline must be generated/reviewed against the intended database; do not run an unreviewed migration on company data.
 2. Attendance check-in/check-out intentionally fail closed until an approved face/liveness provider is configured. No frontend bypass is allowed.
 3. Payroll rules and lifecycle require HR-approved salary, incentive, leave, attendance and statutory deduction policies.
-4. Production evidence storage, notification provider configuration and deployment secrets are not included.
+4. S3 evidence adapter is implemented, but production bucket/IAM/retention are not configured. Push delivery and face/liveness providers still require provider selection/credentials. Deployment secrets are environment-specific.
 5. End-to-end PostgreSQL tests and integration tests for all three frontends remain required.
 
 ## Verification note
@@ -67,3 +67,7 @@ GitHub Actions Backend CI run **50344596385** completed successfully on the hand
 - See `Backend/README.md` for local Docker startup and production release gates.
 
 This provides container packaging, not a cloud deployment. Production hosting, HTTPS, managed secrets, backups, monitoring, provider credentials, and reviewed database migrations remain deployment-owner tasks.
+
+## Evidence storage integration
+
+The evidence API supports `EVIDENCE_STORAGE_BACKEND=local|s3`. S3 mode uses the AWS SDK credential chain and a private bucket configured by `AWS_S3_BUCKET` and `AWS_REGION`. Uploads and downloads remain behind authenticated, visit-scoped API routes; no public bucket URL is returned. See `Backend/README.md` and `.env.example`.
