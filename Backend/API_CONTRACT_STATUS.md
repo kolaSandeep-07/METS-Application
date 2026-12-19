@@ -41,7 +41,7 @@ All paths below are prefixed with `/api/v1`.
 | Leave, customers, retailers | `/leave*`, `/customers*`, `/retailers*` | Use Swagger for exact verbs and schemas. |
 | Notifications | `/notifications*` | In-app functionality; push provider credentials are not configured. |
 | Payroll | `/payroll/salary-structures`, `/payroll/salary-assignments` | Configuration only, not payroll calculation/approval/payment. |
-| Reports | `/reports*` | Current report endpoints do not cover the full PRD catalogue. |
+| Reports | `GET /reports/dashboard-summary`, `GET /reports/employee-performance`, `GET /reports/team-performance`, CSV exports, `GET /reports/attendance`, `GET /reports/visits`, `GET /reports/targets` | Attendance, visit and target report endpoints now support bounded date ranges, pagination and role/record scoping. Payroll reporting remains blocked until payroll records and approved calculation rules exist. |
 | Audit | `/audit-logs*` | Write actions are logged without request bodies. |
 | Face demo | `/face*` | Demo capture is not face matching or liveness. |
 
