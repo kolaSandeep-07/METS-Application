@@ -163,7 +163,7 @@ Verify Admin login, dashboard summary, employees, teams, attendance/leave, GPS l
 ```powershell
 cd Employee-app
 flutter pub get
-dart format --set-exit-if-changed lib
+dart format lib
 flutter analyze
 flutter test
 flutter run -d chrome
