@@ -122,7 +122,7 @@ pytest -q
 3. Admin records the exact approved net amount using `POST /api/v1/payroll/records/{record_id}/payment`, with a unique payment reference, payment method and timezone-aware `paid_at`.
 4. Confirm a duplicate payment or wrong amount is rejected.
 5. Reverse a paid record using `POST /api/v1/payroll/records/{record_id}/reverse` with a reason. Confirm the original payment ledger row remains and is marked reversed.
-6. Employee opens Salary Statements. Confirm only their own approved, paid statement is visible. A different employee must never be able to retrieve it.
+6. Employee opens Salary Statements. Confirm only their own approved statement with a recorded payment is visible, including a reversed payment status; another employee must never be able to retrieve it. A different employee must never be able to retrieve it.
 7. Admin downloads `GET /api/v1/payroll/periods/{period_id}/report.csv` and reconciles the export with the records.
 
 ## 6. API / security regression
