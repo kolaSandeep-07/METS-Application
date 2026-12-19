@@ -51,6 +51,10 @@ class TeamLeadApiService {
   Future<Map<String, dynamic>> rejectVisit(int id, String reason) => _post('/approvals/$id/reject', {'reason': reason});
   Future<Map<String, dynamic>> requestCorrection(int id, String reason) => _post('/approvals/$id/request-correction', {'reason': reason});
   Future<List<Map<String, dynamic>>> getTeamPerformance() => _getList('/performance/team', itemsKey: 'members');
+  Future<List<Map<String, dynamic>>> getPendingPayrollRecords() =>
+      _getList('/payroll/team/pending');
+  Future<Map<String, dynamic>> verifyPayrollRecord(int recordId) =>
+      _post('/payroll/records/$recordId/verify', const {});
   Future<List<Map<String, dynamic>>> getEmployeeAttendance(int id, {String? startDate, String? endDate}) =>
       _getList('/team-leads/employees/$id/attendance-history', query: {'start_date': startDate ?? '', 'end_date': endDate ?? ''}..removeWhere((k,v) => v.isEmpty));
 
