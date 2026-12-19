@@ -38,7 +38,7 @@ jobs:
         run: |
           python -m compileall -q app migrations
           alembic --version
-          python -c "from app.main import app; print(f'Loaded {len(app.routes)} API routes')"
+          python -c "from app.main import app; routes = getattr(app, 'routes', None) or getattr(getattr(app, 'app', None), 'routes', []); print(f'Loaded {len(routes)} API routes')"
 
       - name: Run backend tests
         run: pytest -q tests
