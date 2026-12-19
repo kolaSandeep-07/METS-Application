@@ -2,7 +2,7 @@
 
 **Branch:** `feature/attendance-verification`  
 **API version:** `/api/v1`  
-**Reviewed:** 18 December 2026
+**Reviewed:** 19 December 2026
 
 ## Canonical routing
 
@@ -56,3 +56,14 @@ All paths below are prefixed with `/api/v1`.
 ## Verification note
 
 GitHub Actions Backend CI run **50344596385** completed successfully on the handoff commit `6f955e55f6782c0953caa0c88ba981b6a350933c`. This confirms the configured CI job only; it does not prove production readiness or live PostgreSQL/frontend integration.
+
+
+## Deployment configuration added — 19 December 2026
+
+- Backend Dockerfile: Python 3.12, non-root runtime user, readiness health check.
+- Docker Compose: FastAPI service and PostgreSQL 16 with persistent volumes and database health dependency.
+- Environment template: database, JWT, CORS and token lifetime variables.
+- CORS origins and JWT token lifetime are environment-configurable; missing/placeholder/short JWT secrets are rejected.
+- See `Backend/README.md` for local Docker startup and production release gates.
+
+This provides container packaging, not a cloud deployment. Production hosting, HTTPS, managed secrets, backups, monitoring, provider credentials, and reviewed database migrations remain deployment-owner tasks.
