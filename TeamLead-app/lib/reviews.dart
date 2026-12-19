@@ -270,10 +270,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               color: orange,
             )
           else
-            primary('Approve', () {
-              if (!_navigating &&
-                  widget.data.decide(visit, VisitStatus.approved))
-                _outcome();
+            primary('Approve', () async {
+              if (_navigating) return;
+              final approved = await widget.data.decide(
+                visit,
+                VisitStatus.approved,
+              );
+              if (approved && mounted) await _outcome();
             }),
           const SizedBox(height: 7),
           Row(
