@@ -96,7 +96,7 @@ customers and retailers, field visits and approvals, private visit evidence,
 GPS tracking, targets, performance summaries, in-app notifications, audit logs,
 and reporting endpoints.
 
-## External configuration and policy gates
+## Testing handover\n\nSee `TESTING_HANDOVER.md` for exact QA database setup, automated checks, API/security regression, payroll workflow and frontend test steps. Cloud deployment is intentionally on hold.\n\n## External configuration and policy gates
 
 - Attendance check-in/check-out remain blocked until the approved face and
   liveness verification provider is configured. Do not bypass this gate.
