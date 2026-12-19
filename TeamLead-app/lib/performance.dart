@@ -178,7 +178,7 @@ class _PayrollVerificationPageState extends State<PayrollVerificationPage> {
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Text('Approved visits: ${performance['approved_visits'] ?? 0}'),
-                      Text('Visit target: ${performance['visits_target'] ?? '—'}'),
+                      Text('Employee visit target: ${performance['visits_target'] ?? '—'}'),\n                      Text('Team target context: ${performance['team_visits_target_context'] ?? '—'}'),
                       Text('Achievement: ${performance['visits_achievement_percentage'] ?? 'Not available'}%'),
                       Text('Approved attendance days: ${attendance['approved_days'] ?? 0}'),
                       const Divider(),
