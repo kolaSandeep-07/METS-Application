@@ -300,6 +300,16 @@ class ApiService {
     return data;
   }
 
+  Future<List<Map<String, dynamic>>> getMySalaryStatements() async {
+    final response = await _get('/payroll/me/statements?skip=0&limit=50');
+    final data = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_detail(data, 'Unable to load salary statements.'));
+    }
+    if (data is! List) throw ApiException('Unexpected salary statement response.');
+    return data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
   Future<String?> getToken() => _storage.read(key: 'access_token');
   Future<bool> hasToken() async {
     final token = await getToken();
