@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -107,6 +108,42 @@ class TeamLeadApiService {
     query: {'start_date': startDate ?? '', 'end_date': endDate ?? ''}
       ..removeWhere((k, v) => v.isEmpty),
   );
+
+
+  Future<List<Map<String, dynamic>>> getMyAttendanceHistory() =>
+      _getList('/team-leads/attendance/me');
+
+  Future<Map<String, dynamic>> submitMyAttendanceAction({
+    required bool checkIn,
+    required double latitude,
+    required double longitude,
+    required Uint8List selfieBytes,
+  }) async {
+    final token = await _token();
+    final uri = Uri.parse(
+      '$baseUrl/team-leads/attendance/me/${checkIn ? 'check-in' : 'check-out'}',
+    ).replace(queryParameters: {
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+    });
+    final request = http.MultipartRequest('POST', uri)
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Bearer $token'
+      ..files.add(http.MultipartFile.fromBytes(
+        'selfie_image',
+        selfieBytes,
+        filename: 'team-lead-attendance-selfie.jpg',
+      ));
+    final streamed = await request.send().timeout(const Duration(seconds: 45));
+    final response = await http.Response.fromStream(streamed);
+    final data = _decode(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw TeamLeadApiException(
+        _message(data, 'Attendance verification could not be completed.'),
+      );
+    }
+    return data;
+  }
 
   Future<Map<String, dynamic>> _get(String path) async {
     final token = await _token();

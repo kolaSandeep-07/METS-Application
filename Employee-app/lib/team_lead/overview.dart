@@ -32,9 +32,10 @@ class HomePage extends StatelessWidget {
     required this.onMap,
     required this.onTargets,
     required this.onPayroll,
+    required this.onPersonalAttendance,
   });
   final FieldForceData data;
-  final VoidCallback onReviews, onMap, onTargets, onPayroll;
+  final VoidCallback onReviews, onMap, onTargets, onPayroll, onPersonalAttendance;
 
   @override
   Widget build(BuildContext context) {
@@ -144,14 +145,22 @@ class HomePage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            onTap: onPersonalAttendance,
+            child: Row(
               children: [
-                title('Team Lead attendance', size: 14),
-                const SizedBox(height: 6),
-                const Caption(
-                  'Personal Team Lead check-in and check-out are not connected to a backend endpoint yet. Employee attendance records below are loaded from the server.',
+                const Icon(Icons.fingerprint, color: lightBlue, size: 25),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title('My attendance', size: 14),
+                      const SizedBox(height: 4),
+                      const Caption('Personal check-in, check-out and attendance history'),
+                    ],
+                  ),
                 ),
+                const Icon(Icons.chevron_right, color: muted),
               ],
             ),
           ),
