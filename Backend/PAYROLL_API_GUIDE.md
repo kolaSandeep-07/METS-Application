@@ -15,7 +15,7 @@ All paths are mounted under `/api/v1`. Payroll policy is data-driven; no statuto
 10. `GET /payroll/periods/{period_id}/report.csv` — download an Admin-only period export.
 
 ## Team Lead workflow
-- `POST /payroll/records/{record_id}/verify` — verify only records belonging to the Team Lead's assigned active team.
+- `GET /payroll/team/pending` — list pending verification records for the Team Lead's assigned active team. The response exposes attendance/performance snapshots only, not salary amounts or deductions.\n- `POST /payroll/records/{record_id}/verify` — verify only records belonging to the Team Lead's assigned active team.
 
 ## Employee workflow
 - `GET /payroll/me/statements` and `GET /payroll/me/statements/{record_id}` — employees can view only their own approved, paid statements.
