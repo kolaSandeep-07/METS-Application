@@ -1,8 +1,8 @@
-from pathlib import Path
+from io import BytesIO
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, require_roles
@@ -10,13 +10,13 @@ from app.models.evidence import VisitEvidence
 from app.models.user import User
 from app.routers.visits import find_visit, EDITABLE
 from app.schemas.evidence import EvidenceResponse
+from app.services.evidence_storage import get_evidence_storage, StorageConfigurationError
 
 router = APIRouter(prefix="/visits/{visit_id}/evidence", tags=["Visit Evidence"])
 
 employee_only = require_roles("employee")
 any_role = require_roles("employee", "team_lead", "admin")
 
-UPLOAD_ROOT = Path(__file__).resolve().parents[2] / "uploads" / "visits"
 MAX_SIZE = 5 * 1024 * 1024
 
 
@@ -44,14 +44,19 @@ def upload_evidence(
         raise HTTPException(status_code=413, detail="File is larger than 5 MB")
     content_type, extension = detect_type(content)
 
-    folder = UPLOAD_ROOT / str(visit.id)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{uuid4().hex}{extension}"
-    path.write_bytes(content)
+    # Server-generated object keys are unique and scoped to one visit.
+    object_key = f"visits/{visit.id}/{uuid4().hex}{extension}"
+    storage = get_evidence_storage()
+    try:
+        storage.save(object_key, content, content_type)
+    except StorageConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Evidence storage is unavailable") from exc
 
     evidence = VisitEvidence(
         visit_id=visit.id,
-        file_name=path.name,
+        file_name=object_key,
         content_type=content_type,
         file_size=len(content),
         uploaded_by=user.id
@@ -61,7 +66,12 @@ def upload_evidence(
         db.commit()
     except Exception:
         db.rollback()
-        path.unlink(missing_ok=True)
+        try:
+            storage.delete(object_key)
+        except Exception:
+            # Preserve the original database error; an orphan cleanup job can
+            # reconcile the private object if the storage delete also failed.
+            pass
         raise
     db.refresh(evidence)
     return evidence
@@ -96,14 +106,24 @@ def get_evidence_file(
     ).first()
     if not evidence:
         raise HTTPException(status_code=404, detail="Evidence not found")
-    visit_folder = (UPLOAD_ROOT / str(visit_id)).resolve()
-    path = (visit_folder / evidence.file_name).resolve()
-    # Treat database file names as untrusted input too: never allow a stored
-    # path to escape this visit's private evidence directory.
-    if path.parent != visit_folder or not path.is_file():
+
+    # Evidence keys are server-generated and scoped to the requested visit.
+    # S3 objects are streamed through this authenticated route; no public
+    # bucket or permanent object URL is exposed.
+    expected_prefix = f"visits/{visit_id}/"
+    if not evidence.file_name.startswith(expected_prefix) or ".." in evidence.file_name:
         raise HTTPException(status_code=404, detail="File is missing")
-    return FileResponse(
-        path,
+    try:
+        content = get_evidence_storage().read(evidence.file_name)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="File is missing") from exc
+    except StorageConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Evidence storage is unavailable") from exc
+
+    return StreamingResponse(
+        BytesIO(content),
         media_type=evidence.content_type,
         headers={
             "Cache-Control": "private, no-store",
