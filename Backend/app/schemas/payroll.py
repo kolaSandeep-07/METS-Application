@@ -159,6 +159,7 @@ class PayrollRecordResponse(BaseModel):
     salary_assignment_id: int
     salary_snapshot: dict
     attendance_snapshot: dict
+    leave_snapshot: dict
     performance_snapshot: dict
     earnings: dict
     deductions: dict
