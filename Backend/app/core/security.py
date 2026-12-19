@@ -10,6 +10,8 @@ load_dotenv()
 password_hash = PasswordHash.recommended()
 
 SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY or len(SECRET_KEY) < 32 or "replace-with" in SECRET_KEY.lower():
+    raise ValueError("SECRET_KEY must be configured with a unique random value of at least 32 characters")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 if ACCESS_TOKEN_EXPIRE_MINUTES < 1:
