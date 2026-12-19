@@ -96,12 +96,15 @@ customers and retailers, field visits and approvals, private visit evidence,
 GPS tracking, targets, performance summaries, in-app notifications, audit logs,
 and reporting endpoints.
 
-## Testing handover\n\nSee `TESTING_HANDOVER.md` for exact QA database setup, automated checks, API/security regression, payroll workflow and frontend test steps. Cloud deployment is intentionally on hold.\n\n## External configuration and policy gates
+## Testing handover
+
+See `TESTING_HANDOVER.md` for exact QA database setup, automated checks, API/security regression, payroll workflow and frontend test steps. Cloud deployment is intentionally on hold.
+
+## External configuration and policy gates
 
 - Attendance check-in/check-out remain blocked until the approved face and
   liveness verification provider is configured. Do not bypass this gate.
-- Payroll calculations must not be enabled until HR/company-approved salary,
-  incentive, leave, attendance, and statutory deduction policies are supplied.
+- Payroll lifecycle endpoints are implemented. Configure only approved salary components and incentive eligibility; attendance/leave proration and statutory deductions are not inferred.
 - Push notifications require deployment-specific FCM/APNs credentials and
   provider configuration; in-app notifications work independently.
 - Evidence files use private local storage for development. Production should
