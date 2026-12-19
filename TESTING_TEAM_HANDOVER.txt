@@ -1,0 +1,163 @@
+METS APPLICATION — TESTING TEAM HANDOVER
+==========================================
+
+PROJECT OVERVIEW
+----------------
+METS (Marketing Executive Tracking System) is a field-force and HRMS application.
+It includes:
+- FastAPI backend APIs.
+- One unified Flutter mobile application for Employee and Team Lead roles.
+- A separate Admin Dashboard.
+- PostgreSQL database.
+- Role-based login and access control.
+- Attendance, GPS tracking, customers, retailers, field visits, visit evidence,
+  approvals, notifications, reports and audit logs.
+
+RELEASE / TESTING SCOPE
+-----------------------
+Use the Employee-app/ directory for BOTH Employee and Team Lead testing.
+There is one mobile application and one login flow. After login, the user's
+role determines which dashboard is displayed.
+
+The Admin Dashboard is a separate web application.
+
+Do not use the legacy TeamLead-app/ as the release mobile application.
+
+IMPORTANT KNOWN LIMITATION — BIOMETRICS
+---------------------------------------
+Face recognition and liveness verification are intentionally DISABLED at this
+stage, as directed by project management.
+
+The backend fails closed when the biometric provider is not configured.
+Employee and Team Lead attendance check-in/check-out writes must not be treated
+as successful biometric attendance. Requests requiring the provider may return
+HTTP 503. This is expected until a real server-side face matching and liveness
+provider is approved, configured and tested.
+
+Do not bypass this protection, simulate a successful face match, or manually
+change verification flags to make a test pass. Test and report the expected
+blocked behaviour as a known limitation.
+
+BEFORE TESTING
+--------------
+1. Obtain the approved QA backend URL and QA database connection details from
+   the project owner through the company's secure channel.
+2. Use QA/test accounts supplied by the project owner for Admin, Team Lead and
+   Employee roles.
+3. Do not use production credentials or personal developer database passwords.
+4. Do not put passwords, tokens, private keys or real employee data in GitHub,
+   screenshots, issue descriptions or this handover document.
+5. Confirm the application is connected to the QA environment, not production.
+
+BACKEND — LOCAL TESTING
+-----------------------
+From the Backend directory, activate the project's virtual environment and run:
+
+    python -m compileall app
+    pytest -q
+
+To start the API locally:
+
+    uvicorn app.main:app --reload
+
+Open the Swagger documentation at:
+
+    http://127.0.0.1:8000/docs
+
+Use the approved QA environment configuration. Never commit the real .env file.
+
+FLUTTER MOBILE APPLICATION
+--------------------------
+From Employee-app/:
+
+    flutter pub get
+    flutter analyze
+    flutter test
+
+Build an Android QA APK when required:
+
+    flutter build apk --release
+
+Test both roles using the SAME application:
+- Employee account -> Employee dashboard.
+- Team Lead account -> Team Lead dashboard.
+
+Test logout/login, role separation, navigation, API connectivity, camera
+permission flows, GPS permission/location behaviour and error handling.
+Biometric attendance writes remain disabled as explained above.
+
+ADMIN DASHBOARD
+---------------
+Use the Admin Dashboard project README and approved QA environment settings
+for installation and startup. Verify the production build and test the
+dashboard using the supplied Admin QA account.
+
+DATABASE
+--------
+Use only the isolated QA database. Do not connect testers to a developer's
+personal database or production database.
+
+The Team Lead personal attendance schema setup script is:
+
+    Backend/database/2026_12_19_team_lead_personal_attendance.sql
+
+Before running a SQL setup script:
+- Confirm the selected database is the QA database.
+- Take a backup.
+- Have the database owner/maintainer review and execute the script.
+- Do not run Backend/create_tables.py against an existing/shared database;
+  it is intended for a fresh isolated database.
+
+TEST AREAS
+----------
+- Login, logout and role-based navigation.
+- Employee and Team Lead access boundaries.
+- Attendance history and today's attendance.
+- GPS permission and location capture behaviour on physical Android devices.
+- Customer and retailer CRUD, search and filters.
+- Field visit creation, editing, submission and history.
+- Visit evidence upload and retrieval.
+- Visit approval, rejection, reason and resubmission.
+- Notifications.
+- Targets, reports and dashboard data.
+- Audit-log creation, filtering and access restrictions.
+- API validation, unauthorized access, invalid input and error handling.
+- Responsive Admin Dashboard behaviour.
+
+For biometric attendance, verify that protected write requests remain blocked
+while the provider is disabled and that no attendance row is created by a
+blocked verification attempt.
+
+DEFECT REPORTING
+----------------
+For every defect, record:
+- Module and screen/API endpoint.
+- QA environment and app/build version.
+- Test account role (never include its password or token).
+- Exact reproduction steps.
+- Expected result and actual result.
+- Screenshot/video or sanitized API response, if useful.
+- Severity: Critical, High, Medium or Low.
+
+Mark each test as PASS, FAIL, BLOCKED or NOT RUN.
+Report the known biometric limitation as BLOCKED / NOT IN SCOPE for this QA
+cycle, not as an unexpected defect, unless behaviour differs from this note.
+
+ACCESS AND SECURITY
+-------------------
+The repository owner will grant GitHub collaborator access as required.
+Database access, backend URLs, APKs and test credentials will be shared
+separately through approved company channels.
+
+Do not commit QA credentials, .env files, database dumps, customer/employee
+personal data or secrets to the repository.
+
+HANDOVER CONTACT / OWNERSHIP
+----------------------------
+The repository remains under the project owner's GitHub account. Testers
+should use the access level granted to them and report defects through the
+company's agreed issue-tracking or communication channel.
+
+This document describes the QA handover scope. Production deployment and
+biometric provider integration are separate activities and are not implied
+by completion of this testing handover.
