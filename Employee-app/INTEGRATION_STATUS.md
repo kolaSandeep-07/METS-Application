@@ -24,7 +24,7 @@ Branch: `feature/attendance-verification`
 - **Visit order value:** the current `VisitCreate` / `VisitUpdate` schemas do not accept order value. The employee form does not submit or pretend to save it.
 - **Visit approval timeline and photo display:** the history API returns evidence counts, but a complete approval timeline and image viewer still need dedicated client-side retrieval/rendering.
 - **GPS background collection:** server endpoints exist, but automatic background scheduling, consent UX, platform permissions, and device lifecycle handling require local device testing and platform configuration.
-- **Production evidence storage:** the current backend evidence router stores files on the API server filesystem. Production deployment should use durable private object storage and retention controls.
+- **Evidence storage:** backend supports private local development storage and an optional S3 adapter. The production bucket, IAM policy, retention and backup are deployment-team configuration items.
 
 ## Local verification required
 
