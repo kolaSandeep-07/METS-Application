@@ -361,7 +361,7 @@ def list_payroll_records(period_id: int, db: Session = Depends(get_db),
     ).order_by(PayrollRecord.employee_id).all()
 
 
-@router.post("/records/{record_id}/verify", response_model=PayrollRecordResponse)
+@router.post("/records/{record_id}/verify", response_model=PayrollVerificationResponse)
 def verify_payroll_record(record_id: int, db: Session = Depends(get_db),
                           current_user: User = Depends(team_lead_only)):
     record = _record_or_404(db, record_id)
