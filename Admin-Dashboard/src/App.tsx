@@ -253,7 +253,7 @@ function Module({page,rows,moduleData,moduleLoading,teams,teamLeads,onNotify,que
         }
         const [structures, assignments] = await Promise.all([api.get<any[]>('/payroll/salary-structures?skip=0&limit=100'),api.get<any[]>('/payroll/salary-assignments?skip=0&limit=100')])
         // Refresh the current module data without changing the page or layout.
-        window.dispatchEvent(new CustomEvent('mets:salary-refresh', {detail:{structures,assignments}}))
+        window.location.reload()
       } catch (error) { onNotify(error instanceof Error ? error.message : 'Salary operation failed.') }
       return
     }
@@ -274,8 +274,8 @@ function Module({page,rows,moduleData,moduleLoading,teams,teamLeads,onNotify,que
         if(!metric?.trim()) return
         const targetValue=window.prompt('Target value:')
         if(targetValue===null || !/^\\d+(\\.\\d+)?$/.test(targetValue.trim())) return
-        const periodValue=window.prompt('Period label (for example 2026-12):',new Date().toISOString().slice(0,7))
-        if(!periodValue) return
+        const periodValue=window.prompt('Target period: daily, weekly, monthly, quarterly, or custom','monthly')
+        if(!['daily','weekly','monthly','quarterly','custom'].includes(periodValue || '')) throw new Error('Choose daily, weekly, monthly, quarterly, or custom.')
         const startDate=window.prompt('Start date (YYYY-MM-DD):')
         if(!startDate) return
         const endDate=window.prompt('End date (YYYY-MM-DD):')
