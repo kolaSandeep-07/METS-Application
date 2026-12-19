@@ -14,4 +14,4 @@ from app.models.face_enrollment import FaceEnrollment
 from app.models.audit_log import AuditLog
 from app.models.gps_tracking import TrackingSession, GPSLocation
 from app.models.attendance_correction import AttendanceCorrectionRequest
-from app.models.payroll import SalaryStructure, EmployeeSalaryAssignment
+from app.models.payroll import (SalaryStructure, EmployeeSalaryAssignment, PayrollPeriod, PayrollRecord, PayrollPayment)
