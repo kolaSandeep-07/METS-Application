@@ -26,7 +26,12 @@ def test_all_registered_models_create_tables_on_sqlite():
             "visit_evidence",
             "targets",
             "notifications",
-            "audit_logs",\n            "salary_structures",\n            "employee_salary_assignments",\n            "payroll_periods",\n            "payroll_records",\n            "payroll_payments",
+            "audit_logs",
+            "salary_structures",
+            "employee_salary_assignments",
+            "payroll_periods",
+            "payroll_records",
+            "payroll_payments",
         }
         assert expected.issubset(tables)
     finally:
