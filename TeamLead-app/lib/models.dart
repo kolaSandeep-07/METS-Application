@@ -127,13 +127,18 @@ class FieldForceData extends ChangeNotifier {
         final attendance = todayRecords.where((r) => _int(r['employee_id']) == profileId).firstOrNull;
         final checkIn = attendance?['check_in']?.toString();
         final checkInTime = checkIn == null ? null : DateTime.tryParse(checkIn)?.toLocal();
-        final dateKey = '${today.year.toString().padLeft(4,'0')}-${today.month.toString().padLeft(2,'0')}-${today.day.toString().padLeft(2,'0')}';
-        final onApprovedLeave = leaveRecords.any((leave) =>
-          _int(leave['employee_id']) == profileId &&
-          leave['status'] == 'approved' &&
-          (leave['start_date']?.toString() ?? '9999') <= dateKey &&
-          (leave['end_date']?.toString() ?? '0000') >= dateKey,
-        );
+        final todayDate = DateTime(today.year, today.month, today.day);
+        final onApprovedLeave = leaveRecords.any((leave) {
+          final start = DateTime.tryParse(leave['start_date']?.toString() ?? '');
+          final end = DateTime.tryParse(leave['end_date']?.toString() ?? '');
+          if (_int(leave['employee_id']) != profileId ||
+              leave['status'] != 'approved' || start == null || end == null) {
+            return false;
+          }
+          final startDate = DateTime(start.year, start.month, start.day);
+          final endDate = DateTime(end.year, end.month, end.day);
+          return !todayDate.isBefore(startDate) && !todayDate.isAfter(endDate);
+        });
         final status = checkIn != null
             ? Attendance.present
             : onApprovedLeave
