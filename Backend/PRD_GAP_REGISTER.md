@@ -171,3 +171,13 @@ No database migration, destructive schema operation, payroll policy assumption, 
 - Uses the existing approved-visit calculation. Metrics without an implemented source remain explicitly unavailable; this endpoint does not infer sales, leads, meetings, conversions or collections.
 - No schema or migration changes were required.
 - QA and automated test execution have not been performed as part of this change; the project owner retains the agreed audit/testing handoff.
+
+
+## Implementation update — notification inbox contract
+
+- Added `GET /api/v1/notifications` as a root inbox alias while retaining `GET /api/v1/notifications/me`.
+- Added `PATCH /api/v1/notifications/{notification_id}` to set the authenticated user's `is_read` state, including clearing `read_at` when marked unread.
+- Existing unread-count, mark-read and mark-all-read endpoints remain available.
+- Every operation remains scoped to the authenticated user's own notification records.
+- Push token registration and FCM/APNs delivery remain unimplemented because deployment provider configuration and token lifecycle requirements are not available.
+- No schema or migration changes were required. QA/testing remains with the project owner.
