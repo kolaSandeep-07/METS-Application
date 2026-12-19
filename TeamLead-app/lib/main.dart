@@ -112,9 +112,7 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
           onReviews: () => _reviews(),
           onMap: _map,
           onTargets: () => _selectTab(_Tab.performance),
-          onPayroll: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
-          ),
+          onPayroll: () => openPage<void>(context, const PayrollVerificationPage()),
         ),
         _Tab.reviews => ReviewList(
           data: data,
@@ -132,9 +130,7 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
         _Tab.profile => ProfilePage(
           data: data,
           onTeam: () => _selectTab(_Tab.team),
-          onMonthly: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Payroll recommendations are not available in the current backend API.')),
-          ),
+          onMonthly: () => openPage<void>(context, const PayrollVerificationPage()),
           onAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Team Lead personal attendance is not exposed by the current backend API.')),
           ),
