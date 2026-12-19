@@ -1,4 +1,6 @@
 
+import os
+
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -239,17 +241,27 @@ def get_my_profile(
 # instead of reporting a misleading network/CORS failure.
 # --------------------------------------------------
 
+# Configure exact browser origins per environment. The localhost regex is
+# retained only as a development default; production deployments should set
+# CORS_ORIGINS and leave CORS_ALLOW_ORIGIN_REGEX empty.
+cors_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:57447,http://127.0.0.1:57447",
+    ).split(",")
+    if origin.strip()
+]
+cors_origin_regex = os.getenv(
+    "CORS_ALLOW_ORIGIN_REGEX",
+    r"^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$",
+).strip() or None
+
 app = CORSMiddleware(
     app=app,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:57447",
-        "http://127.0.0.1:57447",
-    ],
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origins=cors_origins,
+    allow_origin_regex=cors_origin_regex,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
-
