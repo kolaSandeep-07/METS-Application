@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_db, require_roles
 from app.models.attendance import Attendance
 from app.models.employee import EmployeeProfile
+from app.models.leave import LeaveRequest
 from app.models.payroll import (
     EmployeeSalaryAssignment, PayrollPayment, PayrollPeriod, PayrollRecord,
     SalaryStructure,
@@ -222,6 +223,28 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
             "pending_days": sum(1 for a in attendance_rows if a.approval_status == "pending"),
             "rejected_days": sum(1 for a in attendance_rows if a.approval_status == "rejected"),
         }
+        leave_rows = db.query(LeaveRequest).filter(
+            LeaveRequest.employee_id == employee.id,
+            LeaveRequest.start_date <= period.period_end,
+            LeaveRequest.end_date >= period.period_start,
+        ).all()
+        leave_snapshot = {"approved_days": 0, "pending_days": 0, "rejected_days": 0, "requests": []}
+        for leave in leave_rows:
+            overlap_start = max(leave.start_date, period.period_start)
+            overlap_end = min(leave.end_date, period.period_end)
+            overlap_days = (overlap_end - overlap_start).days + 1
+            if leave.status == "approved":
+                leave_snapshot["approved_days"] += overlap_days
+            elif leave.status == "pending":
+                leave_snapshot["pending_days"] += overlap_days
+            elif leave.status == "rejected":
+                leave_snapshot["rejected_days"] += overlap_days
+            leave_snapshot["requests"].append({
+                "leave_request_id": leave.id,
+                "leave_type": leave.leave_type,
+                "status": leave.status,
+                "overlap_days": overlap_days,
+            })
         approved_visits = db.query(FieldVisit).filter(
             FieldVisit.employee_user_id == user.id,
             FieldVisit.status == "approved",
@@ -316,6 +339,7 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
                 "component_overrides": overrides,
             },
             attendance_snapshot=attendance_snapshot,
+            leave_snapshot=leave_snapshot,
             performance_snapshot=performance_snapshot,
             earnings=earnings, deductions=deductions, gross_pay=gross, net_pay=net,
         )
