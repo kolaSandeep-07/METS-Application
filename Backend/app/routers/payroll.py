@@ -228,21 +228,30 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
             FieldVisit.visit_date >= period.period_start,
             FieldVisit.visit_date <= period.period_end,
         ).count()
-        targets = db.query(Target).filter(
+        employee_targets = db.query(Target).filter(
             Target.is_active.is_(True), Target.metric == "visits",
-            Target.start_date <= period.period_end, Target.end_date >= period.period_start,
-            or_(
-                (Target.assignment_type == "employee") & (Target.employee_id == employee.id),
-                (Target.assignment_type == "team") & (Target.team_id == employee.team_id),
-            ),
+            Target.assignment_type == "employee",
+            Target.employee_id == employee.id,
+            Target.start_date <= period.period_end,
+            Target.end_date >= period.period_start,
         ).all()
-        target_total = sum((Decimal(str(t.target_value)) for t in targets), Decimal("0"))
+        team_targets = db.query(Target).filter(
+            Target.is_active.is_(True), Target.metric == "visits",
+            Target.assignment_type == "team",
+            Target.team_id == employee.team_id,
+            Target.start_date <= period.period_end,
+            Target.end_date >= period.period_start,
+        ).all()
+        target_total = sum((Decimal(str(t.target_value)) for t in employee_targets), Decimal("0"))
+        team_target_total = sum((Decimal(str(t.target_value)) for t in team_targets), Decimal("0"))
         achievement = (Decimal(approved_visits) / target_total * Decimal("100")) if target_total > 0 else None
         performance_snapshot = {
             "approved_visits": approved_visits,
             "visits_target": str(target_total),
             "visits_achievement_percentage": str(money(achievement)) if achievement is not None else None,
-            "target_ids": [t.id for t in targets],
+            "employee_target_ids": [t.id for t in employee_targets],
+            "team_visits_target_context": str(team_target_total),
+            "team_target_ids": [t.id for t in team_targets],
         }
 
         base = money(assignment.base_salary)
