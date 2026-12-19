@@ -158,8 +158,16 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
     period = _period_or_404(db, period_id)
     if period.status != "draft":
         raise HTTPException(status_code=409, detail="Only a draft payroll period can be calculated")
-    if db.query(PayrollRecord.id).filter(PayrollRecord.payroll_period_id == period.id).first():
-        raise HTTPException(status_code=409, detail="Payroll has already been calculated; create a new period rather than overwriting its snapshot")
+    existing_records = db.query(PayrollRecord).filter(
+        PayrollRecord.payroll_period_id == period.id
+    ).all()
+    if any(record.verification_status != "pending" or record.payment_status != "unpaid"
+           for record in existing_records):
+        raise HTTPException(status_code=409, detail="A verified or paid payroll snapshot cannot be recalculated")
+    for record in existing_records:
+        db.delete(record)
+    if existing_records:
+        db.flush()
 
     employees = (
         db.query(EmployeeProfile, User)
@@ -315,7 +323,8 @@ def verify_payroll_record(record_id: int, db: Session = Depends(get_db),
     record.verified_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(record)
-    return record
+    return {**{column.name: getattr(record, column.name) for column in record.__table__.columns},
+            "period_start": period.period_start, "period_end": period.period_end}
 
 
 @router.post("/periods/{period_id}/approve", response_model=PayrollPeriodResponse)
@@ -328,6 +337,12 @@ def approve_payroll_period(period_id: int, db: Session = Depends(get_db),
     unverified = [r.id for r in records if r.verification_status != "verified"]
     if unverified:
         raise HTTPException(status_code=409, detail={"message": "All payroll records require Team Lead verification", "unverified_record_ids": unverified})
+    skipped = (period.calculation_summary or {}).get("skipped", [])
+    if skipped:
+        raise HTTPException(status_code=409, detail={
+            "message": "Resolve skipped employee payroll exceptions and recalculate before approval",
+            "skipped": skipped,
+        })
     period.status = "approved"
     period.approved_by = current_user.id
     period.approved_at = datetime.now(timezone.utc)
