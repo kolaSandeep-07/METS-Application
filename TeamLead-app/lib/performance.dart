@@ -176,8 +176,7 @@ class _PayrollVerificationPageState extends State<PayrollVerificationPage> {
                       Text('Achievement: ${performance['visits_achievement_percentage'] ?? 'Not available'}%'),
                       Text('Approved attendance days: ${attendance['approved_days'] ?? 0}'),
                       const Divider(),
-                      Text('Net pay for review: ₹${record['net_pay']}',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const Text('Verify the performance and attendance inputs for this payroll period.'),
                       const SizedBox(height: 10),
                       FilledButton(
                         onPressed: _saving.contains(id) ? null : () => _verify(id),
