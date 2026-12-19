@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
+import 'api_service.dart';
 import 'reviews.dart';
 import 'ui.dart';
 
@@ -302,6 +303,69 @@ class _TeamPageState extends State<TeamPage> {
   static const _filters = ['All', 'Present', 'Late', 'Not in'];
   int _filter = 0;
 
+  Future<void> _reviewAttendance(
+    BuildContext context,
+    Map<String, dynamic> record,
+    String decision,
+  ) async {
+    String? reason;
+    if (decision == 'rejected') {
+      final controller = TextEditingController();
+      reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reject attendance'),
+          content: TextField(
+            controller: controller,
+            maxLength: 500,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'Reason',
+              hintText: 'Explain why this attendance is rejected',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Reject'),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (reason == null || reason!.trim().isEmpty) return;
+    }
+    final attendanceId = int.tryParse(
+      record['attendance_id']?.toString() ?? record['id']?.toString() ?? '',
+    );
+    if (attendanceId == null) return;
+    try {
+      await TeamLeadApiService.instance.reviewAttendance(
+        attendanceId,
+        decision,
+        reason: reason,
+      );
+      await widget.data.load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Attendance $decision successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Attendance review failed: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
@@ -354,6 +418,44 @@ class _TeamPageState extends State<TeamPage> {
               AttendanceCounts(
                 Attendance.values.map(data.attendanceCount).toList(),
               ),
+              final pendingAttendance = data.attendanceRecords
+                  .where((record) => record['approval_status'] == 'pending')
+                  .toList();
+              if (pendingAttendance.isNotEmpty) ...[
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title('Pending attendance approvals', size: 15),
+                      const SizedBox(height: 8),
+                      for (final record in pendingAttendance) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  title(record['employee_name']?.toString() ?? 'Employee', size: 13),
+                                  Caption('${record['attendance_date'] ?? '—'} · Check-in ${record['check_in'] ?? '—'}'),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => _reviewAttendance(context, record, 'approved'),
+                              child: const Text('Approve'),
+                            ),
+                            TextButton(
+                              onPressed: () => _reviewAttendance(context, record, 'rejected'),
+                              child: const Text('Reject'),
+                            ),
+                          ],
+                        ),
+                        if (record != pendingAttendance.last) const Divider(height: 12),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               for (final employee in members)
                 EmployeeTile(
                   employee: employee,
