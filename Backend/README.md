@@ -30,6 +30,54 @@ uvicorn app.main:app --reload
 - Liveness: `http://127.0.0.1:8000/health`
 - Database readiness: `http://127.0.0.1:8000/health/ready`
 
+
+## Docker deployment
+
+The backend now includes a Docker image and a Docker Compose stack for the API
+and PostgreSQL. This is a deployment starting point, not a completed production
+hosting setup.
+
+1. Copy `.env.example` to `.env`.
+2. Replace `POSTGRES_PASSWORD` and `SECRET_KEY` with unique strong values.
+   Keep the database URL password in sync with `POSTGRES_PASSWORD`.
+3. Set `CORS_ORIGINS` to the exact deployed Admin Dashboard origin(s), and
+   leave `CORS_ALLOW_ORIGIN_REGEX` empty in production.
+4. Build and start the services:
+
+   ```powershell
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+5. Confirm liveness at `http://127.0.0.1:8000/health` and database readiness
+   at `http://127.0.0.1:8000/health/ready`.
+
+The Compose stack persists PostgreSQL data and private visit uploads in named
+volumes. PostgreSQL is bound to localhost by default. Do not expose its port
+publicly.
+
+### Database initialization and production release gates
+
+The Compose stack intentionally does **not** run schema creation or migrations
+automatically. For a brand-new disposable development database only, initialize
+tables from SQLAlchemy metadata with:
+
+```powershell
+docker compose run --rm api python create_tables.py
+```
+
+Do not use that command as a production upgrade procedure. For production,
+the database owner must inspect the existing schema, approve a reviewed Alembic
+baseline/revision, take a backup, and apply migrations through the release
+process. There is currently no reviewed initial migration in this repository.
+
+A production release also still requires HTTPS termination, managed secret
+storage, database backup/restore validation, monitoring/log retention, a
+private object-storage provider for evidence, and configured biometric and
+push-notification providers. The included Compose file is suitable for local
+integration and controlled single-host evaluation; it is not a substitute for
+those deployment controls.
+
 ## Database schema
 
 New development databases can use `python create_tables.py` to create tables
