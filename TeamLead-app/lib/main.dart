@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api_service.dart';
-import 'performance.dart' show PayrollVerificationPage, TargetsPage;
 
 import 'auth.dart';
 import 'models.dart';
