@@ -85,3 +85,114 @@ class TargetsPage extends StatelessWidget {
     );
   }
 }
+
+
+class PayrollVerificationPage extends StatefulWidget {
+  const PayrollVerificationPage({super.key});
+
+  @override
+  State<PayrollVerificationPage> createState() => _PayrollVerificationPageState();
+}
+
+class _PayrollVerificationPageState extends State<PayrollVerificationPage> {
+  late Future<List<Map<String, dynamic>>> _records;
+  final Set<int> _saving = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _records = TeamLeadApiService.instance.getPendingPayrollRecords();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _records = TeamLeadApiService.instance.getPendingPayrollRecords());
+  }
+
+  Future<void> _verify(int id) async {
+    setState(() => _saving.add(id));
+    try {
+      await TeamLeadApiService.instance.verifyPayrollRecord(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payroll performance verified.')),
+      );
+      await _refresh();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Verification failed: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving.remove(id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Payroll verification')),
+    body: FutureBuilder<List<Map<String, dynamic>>>(
+      future: _records,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Text('Unable to load payroll records: ${snapshot.error}'));
+        }
+        final records = snapshot.data ?? const [];
+        if (records.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('No pending payroll records for your assigned team.'),
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView.builder(
+            padding: const EdgeInsets.all(14),
+            itemCount: records.length,
+            itemBuilder: (context, index) {
+              final record = records[index];
+              final id = record['id'] as int;
+              final performance = Map<String, dynamic>.from(record['performance_snapshot'] ?? {});
+              final attendance = Map<String, dynamic>.from(record['attendance_snapshot'] ?? {});
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Employee profile #${record['employee_id']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Text('Approved visits: ${performance['approved_visits'] ?? 0}'),
+                      Text('Visit target: ${performance['visits_target'] ?? '—'}'),
+                      Text('Achievement: ${performance['visits_achievement_percentage'] ?? 'Not available'}%'),
+                      Text('Approved attendance days: ${attendance['approved_days'] ?? 0}'),
+                      const Divider(),
+                      Text('Net pay for review: ₹${record['net_pay']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: _saving.contains(id) ? null : () => _verify(id),
+                        child: Text(_saving.contains(id) ? 'Saving…' : 'Verify performance'),
+                      ),
+                      const Text(
+                        'Verification confirms the performance inputs only; Admin retains payroll approval and payment authority.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    ),
+  );
+}
