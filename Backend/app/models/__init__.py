@@ -15,3 +15,5 @@ from app.models.audit_log import AuditLog
 from app.models.gps_tracking import TrackingSession, GPSLocation
 from app.models.attendance_correction import AttendanceCorrectionRequest
 from app.models.payroll import (SalaryStructure, EmployeeSalaryAssignment, PayrollPeriod, PayrollRecord, PayrollPayment)
+
+from app.models.team_lead_attendance import TeamLeadAttendance
