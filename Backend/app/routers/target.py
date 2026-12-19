@@ -394,7 +394,7 @@ def team_targets(
 def get_target_achievement(
     team_id: int | None = Query(default=None, gt=0),
     employee_id: int | None = Query(default=None, gt=0),
-    period: str | None = Query(default=None, pattern=r"^\\d{4}-(0[1-9]|1[0-2])$"),
+    period: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(all_roles),
 ):
