@@ -5,6 +5,7 @@ import 'models.dart';
 import 'overview.dart';
 import 'performance.dart';
 import 'reviews.dart';
+import 'personal_attendance.dart';
 import 'ui.dart';
 
 enum _Tab { home, reviews, team, performance, profile }
@@ -34,6 +35,9 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
     _reviewEmployee = null;
     _reviewStatus = VisitStatus.pending;
   });
+
+  Future<void> _openPersonalAttendance() =>
+      openPage<void>(context, const TeamLeadPersonalAttendancePage());
 
   void _reviews({Employee? employee}) => setState(() {
     _tab = _Tab.reviews;
@@ -68,6 +72,7 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
           onReviews: () => _reviews(),
           onMap: _map,
           onTargets: () => _selectTab(_Tab.performance),
+          onPersonalAttendance: _openPersonalAttendance,
           onPayroll: () => ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -99,13 +104,7 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
               ),
             ),
           ),
-          onAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Team Lead personal attendance is not exposed by the current backend API.',
-              ),
-            ),
-          ),
+          onAttendance: _openPersonalAttendance,
           onEmployeeAttendance: () => ScaffoldMessenger.of(context)
               .showSnackBar(
                 const SnackBar(
