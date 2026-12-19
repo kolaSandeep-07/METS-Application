@@ -20,6 +20,7 @@ def test_prd_api_groups_are_available_under_v1_only():
         "/api/v1/payroll/periods",
         "/api/v1/payroll/team/pending",
         "/api/v1/payroll/me/statements",
+        "/api/v1/payroll/periods/{period_id}/report.csv",
         "/api/v1/auth/me",
     )
     legacy_paths = (
