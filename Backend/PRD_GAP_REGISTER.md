@@ -136,3 +136,28 @@ This register records repository observations against the supplied PRD. It disti
 
 
 - Latest regression update: visit schema validation covers party identifiers and approval reasons; Backend CI passed 48 tests on `ba36844dc964a56ae07d7da264c4c630b2bee4a7` ([run 113](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336762874)).
+
+
+## Current implementation update — 19 December 2026
+
+This update supersedes older route-coverage statements above where the branch has since changed. Current branch: `feature/attendance-verification`.
+
+### Completed in this update
+- Added `GET /api/v1/reports/attendance` with date-range filtering, pagination, and Admin / Team Lead / Employee record scoping.
+- Added `GET /api/v1/reports/visits` with date-range filtering, status and employee/team filters, pagination, and role/record scoping.
+- Added `GET /api/v1/reports/targets` with date-range filtering, pagination, role/record scoping, and an explicit `calculation_available` indicator. Only the currently supported approved-visit metric is calculated; other metrics remain unavailable rather than being guessed.
+- Updated `Backend/API_CONTRACT_STATUS.md` to list the expanded report contract.
+
+### Still intentionally not implemented / release-blocked
+- **Payroll calculation, verification, approval, payment, employee payslips and payroll reports:** salary structure and effective-dated assignment configuration exist. The PRD explicitly requires approved incentive thresholds, caps, proration, attendance/leave treatment, rounding and statutory deduction rules. Those rules have not been supplied, so implementing a calculation engine would invent company policy.
+- **Face enrollment and live attendance verification:** API contract and fail-closed behavior exist, but no real recognition/liveness provider is configured. Keep check-in/out blocked; do not accept a client boolean, static image or demo capture as authentication.
+- **Database migration baseline:** Alembic is configured but no reviewed revision exists. Requires schema inspection/reconciliation by the database owner; do not run an unreviewed migration or alter existing company data.
+- **GPS offline event idempotency:** session start is idempotent, but location events do not yet have a persisted client event key / duplicate-reconciliation contract. This requires a reviewed schema change and a defined offline ordering/conflict policy.
+- **Production evidence object storage:** local private development storage exists; S3/Supabase adapter, signed URL lifecycle, backup and retention configuration remain deployment work.
+- **Authentication lifecycle:** login and password change exist; refresh/revocation, forgot-password and reset-password need token persistence and an approved email/identity delivery configuration.
+- **Push notifications:** in-app notifications exist; FCM/APNs delivery remains provider-configuration work.
+- **Remaining target metrics:** only approved visits are currently calculated. Leads, meetings, conversions, revenue or any other metric require an approved source and definition.
+- **PostgreSQL QA, application integration and acceptance testing:** deliberately left to the project owner / QA handover; this implementation update does not claim test or end-to-end verification.
+
+### Implementation boundary
+No database migration, destructive schema operation, payroll policy assumption, biometric bypass, or test execution was performed as part of this update.
