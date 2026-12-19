@@ -36,7 +36,7 @@ All paths below are prefixed with `/api/v1`.
 | Visits | `POST /visits`, `GET /visits`, `GET /visits/{visit_id}`, `PUT/PATCH /visits/{visit_id}`, `POST /visits/{visit_id}/submit` | Employee-owned creation/editing; role-scoped reads. |
 | Visit evidence | `/visits/{visit_id}/evidence*` | Development local storage; production private object storage not configured. |
 | Visit approvals | `GET /approvals/pending`, `POST /approvals/{visit_id}/approve`, `/reject`, `/request-correction`, `GET /approvals/{visit_id}/history` | Team Lead review; state and scope checks. |
-| Targets | `/targets*` | Current route names are authoritative; compare Swagger. |
+| Targets | `/targets*`, `GET /targets/achievement` | Achievement summary supports role-scoped team/employee target assignments and period filtering. Only approved-visit progress is calculated; unsupported metrics return `calculation_available: false`. |
 | Performance | `GET /performance/me`, `GET /performance/team`, `GET /performance/admin-summary` | Approved-visit metric is calculated; other metric definitions/team target attribution are incomplete. |
 | Leave, customers, retailers | `/leave*`, `/customers*`, `/retailers*` | Use Swagger for exact verbs and schemas. |
 | Notifications | `/notifications*` | In-app functionality; push provider credentials are not configured. |
