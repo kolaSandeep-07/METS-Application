@@ -2,7 +2,9 @@ from app.main import app
 
 
 def test_prd_api_groups_are_available_under_v1_only():
-    paths = set(app.openapi()["paths"])
+    # app is wrapped by CORSMiddleware to preserve CORS headers on unhandled 500s.
+    fastapi_app = getattr(app, "app", app)
+    paths = set(fastapi_app.openapi()["paths"])
 
     expected_paths = (
         "/api/v1/auth/login",
@@ -11,6 +13,9 @@ def test_prd_api_groups_are_available_under_v1_only():
         "/api/v1/visits",
         "/api/v1/approvals/pending",
         "/api/v1/targets",
+        "/api/v1/targets/achievement",
+        "/api/v1/notifications",
+        "/api/v1/notifications/{notification_id}",
         "/api/v1/payroll/salary-structures",
         "/api/v1/auth/me",
     )
