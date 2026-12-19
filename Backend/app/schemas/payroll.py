@@ -125,6 +125,13 @@ class PayrollPaymentCreate(BaseModel):
     payment_reference: str = Field(min_length=3, max_length=120)
     paid_at: datetime
 
+    @field_validator("paid_at")
+    @classmethod
+    def require_timezone(cls, value):
+        if value.tzinfo is None:
+            raise ValueError("paid_at must include a timezone")
+        return value
+
 
 class PayrollReversalRequest(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
