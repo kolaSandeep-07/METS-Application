@@ -190,3 +190,17 @@ class PayrollPaymentResponse(BaseModel):
     reversed_by: int | None
     reversed_at: datetime | None
     created_at: datetime
+
+
+class PayrollVerificationResponse(BaseModel):
+    """Team Lead sees only the inputs required to verify team performance."""
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    payroll_period_id: int
+    employee_id: int
+    attendance_snapshot: dict
+    performance_snapshot: dict
+    verification_status: str
+    verified_by: int | None
+    verified_at: datetime | None
+    created_at: datetime
