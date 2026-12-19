@@ -222,7 +222,74 @@ const meta:Record<Page,{subtitle:string;action?:string}>={
   Dashboard:{subtitle:'Organisation overview'},Employees:{subtitle:'Create, update, deactivate and assign reporting lines',action:'Add employee'},'Teams & Territories':{subtitle:'Teams, Team Leads, members, territories and work schedules',action:'Create team'},'Attendance & Leave':{subtitle:'Face-verified check-in / check-out, corrections, leave and exceptions'},'Live Tracking':{subtitle:'Live / last-known location during check-in to check-out only'},'Field Visits':{subtitle:'Monitor Team Lead decisions; override only with reason',action:'Export'},Targets:{subtitle:'Define metrics, assign to employees or teams, track achievement',action:'Create target'},Performance:{subtitle:'Employee-wise, Team Lead-wise and team-wise views',action:'Export'},'Salary & Incentives':{subtitle:'Configurable, effective-dated and versioned',action:'New structure'},Payroll:{subtitle:'Calculate → verify → approve → pay, with hold and reversal',action:'Approve batch'},Reports:{subtitle:'Run, preview and export — PDF, Excel, CSV'},Notifications:{subtitle:'In-app inbox and push settings',action:'Mark all read'},'Audit Logs':{subtitle:'Immutable, read-only record of sensitive actions',action:'Export'},Settings:{subtitle:'Policies that drive attendance, tracking, approvals and payroll',action:'Save changes'},'My Profile':{subtitle:'Your account details and administrator access'}
 }
 function Module({page,rows,moduleData,moduleLoading,teams,teamLeads,onNotify,query,setQuery,filter,setFilter,selected,setSelected,tab,setTab,toggles,setToggles,act,go,onAddEmployee,onCreateTeam}:{page:Page;rows:Employee[];moduleData:any[];moduleLoading:boolean;teams:TeamRecord[];teamLeads:Employee[];onNotify:(message:string)=>void;query:string;setQuery:(s:string)=>void;filter:string;setFilter:(s:string)=>void;selected:Employee|null;setSelected:(e:Employee|null)=>void;tab:string;setTab:(s:string)=>void;toggles:Record<string,boolean>;setToggles:(v:Record<string,boolean>)=>void;act:(s:string)=>void;go:(p:Page)=>void;onAddEmployee:()=>void;onCreateTeam:()=>void}) {
-  const info=meta[page]; const heading=<PageHeading title={page} subtitle={info.subtitle} action={info.action} onAction={()=>page==='Employees'?onAddEmployee():page==='Teams & Territories'?onCreateTeam():act(info.action || page)}>{['Attendance & Leave','Field Visits'].includes(page)&&<select className="control"><option>03 Dec 2026</option><option>02 Dec 2026</option></select>}{page==='Payroll'&&<select className="control"><option>Period: Nov 2026</option><option>Period: Oct 2026</option></select>}</PageHeading>
+  const runPageAction = async () => {
+    if (page === 'Employees') { onAddEmployee(); return }
+    if (page === 'Teams & Territories') { onCreateTeam(); return }
+    if (page === 'Salary & Incentives') {
+      try {
+        if (tab === 'Employee assignment') {
+          const employeeId = Number(window.prompt('Employee profile ID (from Employees API):'))
+          if (!Number.isInteger(employeeId) || employeeId <= 0) return
+          const structureId = Number(window.prompt('Salary structure ID:'))
+          if (!Number.isInteger(structureId) || structureId <= 0) return
+          const baseSalary = window.prompt('Base salary amount (INR):')
+          if (baseSalary === null || !/^\\d+(\\.\\d{1,2})?$/.test(baseSalary.trim())) return
+          const effectiveFrom = window.prompt('Effective from (YYYY-MM-DD):', new Date().toISOString().slice(0,10))
+          if (!effectiveFrom) return
+          await api.post('/payroll/salary-assignments', {employee_id:employeeId,salary_structure_id:structureId,base_salary:baseSalary,effective_from:effectiveFrom,component_overrides:{}})
+          onNotify('Salary assignment created successfully.')
+        } else {
+          const name = window.prompt('Salary structure name:')
+          if (!name?.trim()) return
+          const effectiveFrom = window.prompt('Effective from (YYYY-MM-DD):', new Date().toISOString().slice(0,10))
+          if (!effectiveFrom) return
+          const componentsText = window.prompt('Components JSON array (example: [{"code":"BASIC","name":"Basic","component_type":"earning","calculation_type":"fixed","value":25000}]). Leave blank for no components:', '[]')
+          if (componentsText === null) return
+          let components:any[]
+          try { components = JSON.parse(componentsText) } catch { throw new Error('Components must be valid JSON.') }
+          if (!Array.isArray(components)) throw new Error('Components must be a JSON array.')
+          await api.post('/payroll/salary-structures', {name:name.trim(),currency:'INR',components,effective_from:effectiveFrom})
+          onNotify('Salary structure created successfully.')
+        }
+        const [structures, assignments] = await Promise.all([api.get<any[]>('/payroll/salary-structures?skip=0&limit=100'),api.get<any[]>('/payroll/salary-assignments?skip=0&limit=100')])
+        // Refresh the current module data without changing the page or layout.
+        window.dispatchEvent(new CustomEvent('mets:salary-refresh', {detail:{structures,assignments}}))
+      } catch (error) { onNotify(error instanceof Error ? error.message : 'Salary operation failed.') }
+      return
+    }
+    if (page === 'Notifications') {
+      try { await api.patch('/notifications/read-all', {}); onNotify('All notifications marked as read.'); window.location.reload() }
+      catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update notifications.') }
+      return
+    }
+    if (page === 'Targets') {
+      try {
+        const name=window.prompt('Target name:')
+        if(!name?.trim()) return
+        const assignmentType=window.prompt('Assignment type: employee or team','team')
+        if(assignmentType!=='employee' && assignmentType!=='team') throw new Error('Assignment type must be employee or team.')
+        const assignedId=Number(window.prompt(assignmentType==='employee'?'Employee profile ID:':'Team ID:'))
+        if(!Number.isInteger(assignedId)||assignedId<=0) return
+        const metric=window.prompt('Metric (use a metric supported by your target policy):','visits')
+        if(!metric?.trim()) return
+        const targetValue=window.prompt('Target value:')
+        if(targetValue===null || !/^\\d+(\\.\\d+)?$/.test(targetValue.trim())) return
+        const periodValue=window.prompt('Period label (for example 2026-12):',new Date().toISOString().slice(0,7))
+        if(!periodValue) return
+        const startDate=window.prompt('Start date (YYYY-MM-DD):')
+        if(!startDate) return
+        const endDate=window.prompt('End date (YYYY-MM-DD):')
+        if(!endDate) return
+        await api.post('/targets',{name:name.trim(),assignment_type:assignmentType,employee_id:assignmentType==='employee'?assignedId:null,team_id:assignmentType==='team'?assignedId:null,metric:metric.trim(),target_value:targetValue,period:periodValue,start_date:startDate,end_date:endDate})
+        onNotify('Target created successfully.')
+        window.location.reload()
+      } catch(error) { onNotify(error instanceof Error?error.message:'Target creation failed.') }
+      return
+    }
+    if (page === 'Reports') { onNotify('Use the report export actions below to download the available CSV reports.'); return }
+    act(info.action || page)
+  }
+  const info=meta[page]; const heading=<PageHeading title={page} subtitle={info.subtitle} action={info.action} onAction={()=>void runPageAction()}>{['Attendance & Leave','Field Visits'].includes(page)&&<select className="control"><option>03 Dec 2026</option><option>02 Dec 2026</option></select>}{page==='Payroll'&&<select className="control"><option>Period: Nov 2026</option><option>Period: Oct 2026</option></select>}</PageHeading>
   const tabs=(items:string[]) => <div className="module-tabs">{items.map(item=><button key={item} className={tab===item?'tab-active':''} onClick={()=>setTab(item)}>{item}</button>)}</div>
   const peopleTable=(compact=false)=><div className="table-scroll"><table><thead><tr><th>EMPLOYEE</th><th>ID</th><th>ROLE</th><th>TEAM / TERRITORY</th><th>REPORTS TO</th><th>JOINED</th><th>FACE PROFILE</th><th>STATUS</th><th/></tr></thead><tbody>{rows.map(e=><tr key={e.id} onClick={()=>setSelected(e)} className={selected?.id===e.id?'selected-row':''}><td><b>{e.name}</b></td><td>{e.id}</td><td>{e.role}</td><td>{e.team}</td><td>{e.lead}</td><td>{e.joined}</td><td><span className="pill green">Enrolled</span></td><td><span className={`pill ${e.status==='Active'?'green':'gray'}`}>{e.status}</span></td><td><button className="btn btn-small" onClick={ev=>{ev.stopPropagation();setSelected(e)}}>Open</button></td></tr>)}</tbody></table></div>
   const simpleTable=(title:string,headers:string[],data:(string|number)[][])=><Card className="module-card"><div className="table-scroll"><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{data.map((row,i)=><tr key={i} onClick={()=>setSelected(rows[i%rows.length])}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody></table></div></Card>
