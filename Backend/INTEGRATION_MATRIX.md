@@ -24,7 +24,7 @@ All SQLAlchemy models, including the payroll lifecycle tables, are registered. `
 |---|---|---|
 | Admin Dashboard (React) | Real admin login; live dashboard summary, employee/team/Team Lead data, attendance/leave, GPS list, visits, targets, performance, salary structures/assignments, reports, notifications, audit logs; payroll period lifecycle and actions | Main chart and attention badges are prototype/sample values; some controls are read-only or still call placeholder actions; no map tile provider; no PDF/Excel payroll export |
 | Employee app (Flutter) | Login/secure token, profile, customer/retailer lookup, visit create/edit/submit, evidence upload, visit history, attendance history, targets/performance, paid salary statements | Live face/liveness unavailable so check-in/out blocked; full approval timeline/evidence image viewer and robust offline GPS/background sync need QA/completion |
-| Team Lead app (Flutter) | Login/secure token, team roster, attendance/leave data, visit history and review decisions, performance, payroll verification | Date-filtered attendance history, evidence image viewer, live map feed and Team Lead personal attendance remain incomplete/not exposed |
+| Team Lead app (Flutter) | Login/secure token, team roster, attendance/leave data, attendance approve/reject, visit history and review decisions, performance, payroll verification | Date-filtered attendance history, evidence image viewer, live map feed and Team Lead personal attendance remain incomplete/not exposed |
 
 ## External integrations / release boundaries
 
