@@ -223,3 +223,20 @@ The production evidence-storage item above has been partially completed in code 
 The repository now also includes Docker/Compose packaging, environment templates, configurable CORS/JWT settings and container health checks. These changes prepare the backend for deployment but do not create a cloud deployment or replace the database-owner migration review.
 
 The payroll lifecycle remains unimplemented beyond salary structure and employee assignment configuration. The SRS specifies a draft → Team Lead verification → Admin approval → payment recording → employee statement workflow. HR/company must still approve incentive thresholds, caps, proration, attendance and leave treatment, rounding and statutory deductions before a calculation engine can be completed accurately.
+
+
+## Payroll lifecycle implementation update — 19 December 2026
+
+Implemented on `feature/attendance-verification`:
+- Effective-dated salary structures and employee salary assignments remain supported.
+- Payroll period creation and one-time draft calculation now create per-employee immutable calculation snapshots.
+- Calculation snapshots include salary components/overrides, attendance counts, approved visits and applicable employee/team visit targets.
+- Fixed and percentage earning/deduction components are calculated from configured values. Incentive components require an explicit metric threshold and can have a configured cap; the currently supported incentive metric is approved visits against assigned visit targets.
+- Team Leads can verify records only for employees in their assigned active team. Admin can approve a period only after all generated records are verified.
+- Admin can hold/release unpaid records, record an exact-net-pay payment with a unique reference, and reverse a recorded payment with a reason.
+- Employees can retrieve only their own approved and paid salary statements.
+
+Remaining database/QA conditions:
+- The new payroll lifecycle tables must be created in the isolated QA database. `create_tables.py` creates missing tables on a fresh QA schema; it does not upgrade existing tables. A reviewed migration is required for an existing shared schema.
+- Verify the lifecycle with PostgreSQL, including Team Lead team isolation, approval gating, hold/release, payment idempotency/reference uniqueness, reversal, and employee statement privacy.
+- No attendance/leave proration, statutory deductions, or unconfigured incentive thresholds are invented. Company-approved values must be entered as salary structure configuration before payroll calculation.
