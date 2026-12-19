@@ -1,57 +1,32 @@
-# METS Admin Console
+# METS Admin Dashboard
 
-A responsive React, TypeScript, and Vite prototype for the Market Exec Tracking System (METS), based on the supplied 16-screen dashboard prototype.
+React + TypeScript + Vite Admin Dashboard for the Market Executive Tracking & BDE Management System.
 
-## What is included
+## Connected API workflows
 
-- Dashboard overview with activity charts, KPI cards, team performance, and items needing attention.
-- Navigation for employees, teams and territories, attendance and leave, live tracking, field visits, targets, performance, salary and incentives, payroll, reports, notifications, audit logs, and settings.
-- Responsive sidebar, global search, sample employee data, filters, charts, and interactive prototype controls.
-- Demo sign-in screen shown after logging out; any valid email and non-empty password returns to the dashboard.
-- Add employee and create team dialogs with required fields; submitted records appear in the current session's employee or team list.
-- Profile details page available from the profile card and top bar; the profile three-dot menu opens a logout option that returns to sign-in.
-- Source code in `src/`, Vite configuration, and the original wireframe SVG references in `prototype/`.
+The dashboard authenticates through the METS API and loads live data for the dashboard summary, employees, teams, Team Leads, attendance/leave, GPS tracking, field visits, targets, performance, salary structures and assignments, reports, notifications, and audit logs.
 
-This is a front-end prototype. It uses sample data and does not connect to a production API, authentication provider, payroll system, or live location service.
+Payroll is connected to the lifecycle endpoints:
+- Create a payroll period and calculate its draft.
+- Review generated employee records and calculation exceptions.
+- Approve only after Team Lead verification and exception resolution.
+- Place/release payment holds, record payments, and reverse payments with reasons.
 
-## Requirements
+Some screens remain partial or read-only. GPS map tiles require a map provider; live face/liveness verification is not configured; target calculations are currently supported only for approved visits; payroll policy values must be configured by the organization. The dashboard must not present demo values as live operational results.
 
-- Node.js LTS (npm is included)
-- Visual Studio Code (recommended)
+## Local run
 
-## Run in VS Code
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
 
-1. Extract the ZIP file to a regular folder.
-2. In VS Code, select **File → Open Folder…** and choose the extracted project folder (the one containing `package.json`).
-3. Select **Terminal → New Terminal**.
-4. Install dependencies:
+Set `VITE_API_BASE_URL` when the API is not running at the default `http://127.0.0.1:8000/api/v1`.
 
-   ```powershell
-   npm.cmd install
-   ```
-
-5. Start the development server:
-
-   ```powershell
-   npm.cmd run dev
-   ```
-
-6. Open the local URL printed by Vite, usually `http://localhost:5173/`.
-
-Keep the terminal open while using the app. Press **Ctrl+C** in that terminal to stop the server.
-
-## Build for production
+## Build check
 
 ```powershell
 npm.cmd run build
 ```
 
-The generated site is written to `dist/`.
-
-## Main files
-
-- `src/App.tsx` — dashboard screens, sample data, navigation, charts, and interactions
-- `src/styles.css` — responsive layout and visual styling
-- `src/main.tsx` — React app entry point
-- `package.json` — dependencies and run/build commands
-- `prototype/` — wireframe SVG reference files
+The production bundle is written to `dist/`. Cloud deployment is intentionally outside this testing handover.
