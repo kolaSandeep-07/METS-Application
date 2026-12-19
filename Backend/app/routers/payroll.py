@@ -187,6 +187,7 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
         .order_by(EmployeeProfile.id).all()
     )
     created, skipped = [], []
+    currency_seen = None
     for employee, user in employees:
         assignment = db.query(EmployeeSalaryAssignment).filter(
             EmployeeSalaryAssignment.employee_id == employee.id,
@@ -203,6 +204,11 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
         ).first()
         if not structure:
             skipped.append({"employee_id": employee.id, "reason": "Salary structure is inactive or missing"})
+            continue
+        if currency_seen is None:
+            currency_seen = structure.currency
+        elif structure.currency != currency_seen:
+            skipped.append({"employee_id": employee.id, "reason": "Mixed currencies are not allowed in one payroll period"})
             continue
 
         attendance_rows = db.query(Attendance).filter(
@@ -303,7 +309,7 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
         db.add(record)
         created.append(employee.id)
 
-    period.currency = "INR"
+    period.currency = currency_seen or period.currency
     period.calculation_summary = {"created_records": len(created), "skipped": skipped}
     db.commit()
     return {"period_id": period.id, "created_records": len(created), "skipped": skipped}
