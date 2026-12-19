@@ -23,7 +23,7 @@ from app.models.visit import FieldVisit
 from app.schemas.payroll import (
     PayrollHoldRequest, PayrollPaymentCreate, PayrollPaymentResponse,
     PayrollPeriodCreate, PayrollPeriodResponse, PayrollRecordResponse,
-    PayrollReversalRequest, SalaryAssignmentCreate, SalaryAssignmentResponse,
+    PayrollReversalRequest, PayrollVerificationResponse, SalaryAssignmentCreate, SalaryAssignmentResponse,
     SalaryStructureCreate, SalaryStructureResponse,
 )
 
@@ -477,7 +477,7 @@ def export_payroll_period_csv(period_id: int, db: Session = Depends(get_db),
     )
 
 
-@router.get("/team/pending", response_model=list[PayrollRecordResponse])
+@router.get("/team/pending", response_model=list[PayrollVerificationResponse])
 def team_pending_payroll(period_id: int | None = Query(default=None, gt=0),
                          db: Session = Depends(get_db),
                          current_user: User = Depends(team_lead_only)):
