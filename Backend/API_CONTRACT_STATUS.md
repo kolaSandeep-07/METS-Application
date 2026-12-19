@@ -75,4 +75,4 @@ The evidence API supports `EVIDENCE_STORAGE_BACKEND=local|s3`. S3 mode uses the 
 
 ## Payroll lifecycle API details
 
-See `PAYROLL_API_GUIDE.md` for request sequence, roles, calculation semantics, exception handling, and policy boundaries. Team Lead verification is team-scoped. Admin approval is blocked until all generated records are verified and all skipped employee exceptions are resolved. Employee statement endpoints expose only the employee's own approved, paid records.
+See `PAYROLL_API_GUIDE.md` for request sequence, roles, calculation semantics, exception handling, and policy boundaries. Team Lead verification is team-scoped. Admin approval is blocked until all generated records are verified and all skipped employee exceptions are resolved. Employee statement endpoints expose only the employee's own approved records with a payment ledger entry (paid or reversed).
