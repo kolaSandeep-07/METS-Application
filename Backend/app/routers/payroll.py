@@ -411,6 +411,26 @@ def reverse_payroll_payment(record_id: int, data: PayrollReversalRequest,
     return payment
 
 
+@router.get("/team/pending", response_model=list[PayrollRecordResponse])
+def team_pending_payroll(period_id: int | None = Query(default=None, gt=0),
+                         db: Session = Depends(get_db),
+                         current_user: User = Depends(team_lead_only)):
+    team = _team_for_lead(db, current_user.id)
+    if not team:
+        raise HTTPException(status_code=404, detail="Team not found for this Team Lead")
+    query = db.query(PayrollRecord).join(
+        EmployeeProfile, EmployeeProfile.id == PayrollRecord.employee_id
+    ).join(PayrollPeriod, PayrollPeriod.id == PayrollRecord.payroll_period_id).filter(
+        EmployeeProfile.team_id == team.id,
+        EmployeeProfile.is_active.is_(True),
+        PayrollPeriod.status == "draft",
+        PayrollRecord.verification_status == "pending",
+    )
+    if period_id is not None:
+        query = query.filter(PayrollPeriod.id == period_id)
+    return query.order_by(PayrollPeriod.period_start.desc(), PayrollRecord.employee_id).all()
+
+
 @router.get("/me/statements", response_model=list[PayrollRecordResponse])
 def my_salary_statements(skip: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
                          db: Session = Depends(get_db), current_user: User = Depends(employee_only)):
