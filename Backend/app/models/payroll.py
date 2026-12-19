@@ -78,6 +78,7 @@ class PayrollRecord(Base):
     salary_assignment_id = Column(Integer, ForeignKey("employee_salary_assignments.id"), nullable=False)
     salary_snapshot = Column(JSON, nullable=False)
     attendance_snapshot = Column(JSON, nullable=False, default=dict)
+    leave_snapshot = Column(JSON, nullable=False, default=dict)
     performance_snapshot = Column(JSON, nullable=False, default=dict)
     earnings = Column(JSON, nullable=False, default=dict)
     deductions = Column(JSON, nullable=False, default=dict)
