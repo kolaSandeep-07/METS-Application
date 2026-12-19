@@ -45,7 +45,8 @@ def _record_or_404(db, record_id):
     record = db.query(PayrollRecord).filter(PayrollRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
-    return record
+    return {**{column.name: getattr(record, column.name) for column in record.__table__.columns},
+            "period_start": period.period_start, "period_end": period.period_end}
 
 
 def _team_for_lead(db, user_id):
@@ -439,13 +440,16 @@ def my_salary_statements(skip: int = Query(0, ge=0), limit: int = Query(20, ge=1
     ).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Employee profile not found")
-    return db.query(PayrollRecord).join(
+    rows = db.query(PayrollRecord, PayrollPeriod).join(
         PayrollPeriod, PayrollPeriod.id == PayrollRecord.payroll_period_id
     ).filter(
         PayrollRecord.employee_id == employee.id,
         PayrollPeriod.status == "approved",
         PayrollRecord.payment_status == "paid",
     ).order_by(PayrollPeriod.period_start.desc()).offset(skip).limit(limit).all()
+    return [{**{column.name: getattr(record, column.name) for column in record.__table__.columns},
+             "period_start": period.period_start, "period_end": period.period_end}
+            for record, period in rows]
 
 
 @router.get("/me/statements/{record_id}", response_model=PayrollRecordResponse)
