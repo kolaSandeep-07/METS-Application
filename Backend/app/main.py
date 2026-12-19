@@ -254,7 +254,7 @@ cors_origins = [
 ]
 cors_origin_regex = os.getenv(
     "CORS_ALLOW_ORIGIN_REGEX",
-    r"^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$",
+    r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
 ).strip() or None
 
 app = CORSMiddleware(
