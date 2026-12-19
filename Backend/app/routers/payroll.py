@@ -378,7 +378,8 @@ def release_payroll_hold(record_id: int, db: Session = Depends(get_db),
     record.held_at = None
     db.commit()
     db.refresh(record)
-    return record
+    return {**{column.name: getattr(record, column.name) for column in record.__table__.columns},
+            "period_start": period.period_start, "period_end": period.period_end}
 
 
 @router.post("/records/{record_id}/payment", response_model=PayrollPaymentResponse, status_code=201)
