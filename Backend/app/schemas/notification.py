@@ -29,3 +29,7 @@ class NotificationListResponse(BaseModel):
 class NotificationMessageResponse(BaseModel):
     message: str
     updated_count: int
+
+
+class NotificationReadUpdate(BaseModel):
+    is_read: bool
