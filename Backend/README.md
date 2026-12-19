@@ -107,6 +107,17 @@ and reporting endpoints.
 - Evidence files use private local storage for development. Production should
   configure a private object-storage provider and backup/retention controls.
 
+## Visit evidence storage
+
+The evidence router supports two storage backends:
+
+- `EVIDENCE_STORAGE_BACKEND=local` — private local filesystem storage for development.
+- `EVIDENCE_STORAGE_BACKEND=s3` — private S3-compatible storage using the AWS SDK credential chain.
+
+For S3, configure `AWS_S3_BUCKET`, `AWS_REGION`, and an IAM role/policy that grants only the required bucket object operations. Keep the bucket private and block public access. The API streams evidence through authenticated, visit-scoped endpoints; it does not expose public object URLs. Server-side encryption defaults to AES256 and can be configured for KMS.
+
+The adapter and API integration are implemented, but production use still requires an actual bucket, IAM permissions, backup/retention policy, and deployment credentials. Do not put AWS access keys in Git or the frontend.
+
 ## Tests
 
 From `Backend`:
