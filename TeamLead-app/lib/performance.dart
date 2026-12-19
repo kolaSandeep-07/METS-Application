@@ -159,8 +159,14 @@ class _PayrollVerificationPageState extends State<PayrollVerificationPage> {
             itemBuilder: (context, index) {
               final record = records[index];
               final id = record['id'] as int;
-              final performance = Map<String, dynamic>.from(record['performance_snapshot'] ?? {});
-              final attendance = Map<String, dynamic>.from(record['attendance_snapshot'] ?? {});
+              final performanceRaw = record['performance_snapshot'];
+              final attendanceRaw = record['attendance_snapshot'];
+              final performance = performanceRaw is Map
+                  ? Map<String, dynamic>.from(performanceRaw)
+                  : <String, dynamic>{};
+              final attendance = attendanceRaw is Map
+                  ? Map<String, dynamic>.from(attendanceRaw)
+                  : <String, dynamic>{};
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 child: Padding(
