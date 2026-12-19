@@ -216,6 +216,22 @@ for api_router in API_ROUTERS:
 
 
 # --------------------------------------------------
+# AUTHENTICATED USER PROFILE
+# --------------------------------------------------
+
+@app.get("/api/v1/auth/me")
+def get_my_profile(
+    current_user: User = Depends(get_current_user)
+):
+    return {
+        "id": current_user.id,
+        "full_name": current_user.full_name,
+        "email": current_user.email,
+        "role": current_user.role,
+    }
+
+
+# --------------------------------------------------
 # GLOBAL CORS WRAPPER
 # Wrap the complete ASGI application so CORS headers are
 # also applied to unhandled 500 responses from API routes.
@@ -231,24 +247,9 @@ app = CORSMiddleware(
         "http://localhost:57447",
         "http://127.0.0.1:57447",
     ],
-    allow_origin_regex=r"^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$",
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-
-# --------------------------------------------------
-# AUTHENTICATED USER PROFILE
-# --------------------------------------------------
-
-@app.get("/api/v1/auth/me")
-def get_my_profile(
-    current_user: User = Depends(get_current_user)
-):
-    return {
-        "id": current_user.id,
-        "full_name": current_user.full_name,
-        "email": current_user.email,
-        "role": current_user.role,
-    }
