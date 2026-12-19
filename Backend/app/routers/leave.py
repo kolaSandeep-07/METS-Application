@@ -92,6 +92,8 @@ def apply_leave(
     response_model=list[LeaveResponse]
 )
 def get_my_leave_requests(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("employee"))
 ):
@@ -103,7 +105,8 @@ def get_my_leave_requests(
             LeaveRequest.employee_id == employee.id
         )
         .order_by(LeaveRequest.created_at.desc())
-        .limit(100)
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -113,12 +116,17 @@ def get_my_leave_requests(
     response_model=list[LeaveResponse]
 )
 def get_team_leave_requests(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("team_lead"))
 ):
     team = (
         db.query(Team)
-        .filter(Team.team_lead_user_id == current_user.id)
+        .filter(
+            Team.team_lead_user_id == current_user.id,
+            Team.is_active.is_(True),
+        )
         .first()
     )
 
@@ -134,8 +142,16 @@ def get_team_leave_requests(
             EmployeeProfile,
             LeaveRequest.employee_id == EmployeeProfile.id
         )
-        .filter(EmployeeProfile.team_id == team.id)
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            EmployeeProfile.team_id == team.id,
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .order_by(LeaveRequest.created_at.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -149,7 +165,10 @@ def review_leave_request(
 ):
     team = (
         db.query(Team)
-        .filter(Team.team_lead_user_id == current_user.id)
+        .filter(
+            Team.team_lead_user_id == current_user.id,
+            Team.is_active.is_(True),
+        )
         .first()
     )
 
@@ -165,9 +184,13 @@ def review_leave_request(
             EmployeeProfile,
             LeaveRequest.employee_id == EmployeeProfile.id
         )
+        .join(User, User.id == EmployeeProfile.user_id)
         .filter(
             LeaveRequest.id == leave_id,
-            EmployeeProfile.team_id == team.id
+            EmployeeProfile.team_id == team.id,
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
         .first()
     )
@@ -184,16 +207,17 @@ def review_leave_request(
             detail="This leave request has already been reviewed"
         )
 
-    if request.decision == "rejected" and not request.reason:
+    review_reason = request.reason.strip() if request.reason else None
+    if request.decision == "rejected" and not review_reason:
         raise HTTPException(
             status_code=400,
-            detail="A reason is required when rejecting leave"
+            detail="A non-empty reason is required when rejecting leave"
         )
 
     leave.status = request.decision
     leave.reviewed_by = current_user.id
     leave.reviewed_at = datetime.now(timezone.utc)
-    leave.review_reason = request.reason
+    leave.review_reason = review_reason
 
     db.commit()
     db.refresh(leave)
@@ -212,13 +236,15 @@ def get_all_leave_requests(
     employee_id: Optional[int] = None,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin"))
 ):
     query = db.query(LeaveRequest)
 
     if status:
-        if status not in ["pending", "approved", "rejected"]:
+        if status not in ["pending", "approved", "rejected", "cancelled"]:
             raise HTTPException(
                 status_code=400,
                 detail="Invalid leave status"
@@ -242,7 +268,7 @@ def get_all_leave_requests(
 
     return query.order_by(
         LeaveRequest.created_at.desc()
-    ).limit(500).all()
+    ).offset(skip).limit(limit).all()
 
 @router.get(
     "/admin/summary",
@@ -272,9 +298,44 @@ def get_leave_summary(
         .scalar() or 0
     )
 
+    cancelled = (
+        db.query(func.count(LeaveRequest.id))
+        .filter(LeaveRequest.status == "cancelled")
+        .scalar() or 0
+    )
+
     return {
         "total_requests": total,
         "pending_requests": pending,
         "approved_requests": approved,
-        "rejected_requests": rejected
+        "rejected_requests": rejected,
+        "cancelled_requests": cancelled
     }
+
+@router.patch("/{leave_id}/cancel", response_model=LeaveResponse)
+def cancel_my_leave_request(
+    leave_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("employee")),
+):
+    """Allow employees to cancel only their own pending leave request."""
+    employee = get_employee_profile(db, current_user.id)
+    leave = (
+        db.query(LeaveRequest)
+        .filter(
+            LeaveRequest.id == leave_id,
+            LeaveRequest.employee_id == employee.id,
+        )
+        .first()
+    )
+    if not leave:
+        raise HTTPException(status_code=404, detail="Leave request not found.")
+    if leave.status != "pending":
+        raise HTTPException(
+            status_code=409,
+            detail="Only pending leave requests can be cancelled.",
+        )
+    leave.status = "cancelled"
+    db.commit()
+    db.refresh(leave)
+    return leave

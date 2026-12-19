@@ -1,340 +1,366 @@
-import 'package:flutter/services.dart'; // for FilteringTextInputFormatter
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../models/visit.dart';
+import '../services/api_service.dart';
 import '../services/device_service.dart';
-import '../services/mock_data.dart';
 import '../services/visit_store.dart';
 import '../theme/app_theme.dart';
-import '../utils/formatters.dart';
-import '../widgets/photo_tile.dart';
 
-/// New field visit form (PDF page 5). Also used for "Fix & resubmit":
-/// pass an existing visit as [editing] and the form opens pre-filled.
 class NewVisitScreen extends StatefulWidget {
   const NewVisitScreen({super.key, this.editing});
-
-  final Visit? editing; // null = creating a brand-new visit
+  final dynamic editing;
 
   @override
   State<NewVisitScreen> createState() => _NewVisitScreenState();
 }
 
-class _NewVisitScreenState extends State<NewVisitScreen> with LocationLoader {
-  // A GlobalKey lets us call validate() on the whole Form at once.
+class _NewVisitScreenState extends State<NewVisitScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _notesController = TextEditingController();
 
-  // Controllers hold the text typed in each field.
-  final _nameCtrl = TextEditingController();
-  final _contactCtrl = TextEditingController();
-  final _orderCtrl = TextEditingController();
-  final _notesCtrl = TextEditingController();
+  List<Map<String, dynamic>> _customers = [];
+  List<Map<String, dynamic>> _retailers = [];
+  int? _customerId;
+  int? _retailerId;
+  String _partyType = 'Retailer';
+  String _purpose = 'Order booking';
+  DateTime _visitDate = DateTime.now();
+  final List<Uint8List> _photos = [];
+  bool _loadingParties = true;
+  bool _saving = false;
+  int? _pendingVisitId;
+  int _uploadedPhotoCount = 0;
+  String? _loadError;
 
-  String _outletType = MockData.outletTypes.first;
-  String _purpose = MockData.purposes.first;
-  List<VisitPhoto> _photos = [];
-  bool _showPhotoError = false;
+  static const _purposes = [
+    'Order booking',
+    'Product promotion',
+    'Retailer product follow-up',
+    'New outlet onboarding',
+    'Payment collection',
+    'Complaint resolution',
+    'Other',
+  ];
 
-  // When the form was opened = the visit's auto-tagged time.
-  final DateTime _openedAt = DateTime.now();
-
-  static const _minPhotos = 1;
-  static const _maxPhotos = 5;
-
-  bool get _isEditing => widget.editing != null;
-
-  /// An edited visit keeps the place where it happened. Only new visits, and
-  /// drafts saved without a location, need a GPS reading.
-  bool get _needsLocation => widget.editing?.location.isEmpty ?? true;
-
-  /// initState runs once, when the screen is first created.
-  /// Good place to fill the form when editing an existing visit.
   @override
   void initState() {
     super.initState();
-    final v = widget.editing;
-    if (v != null) {
-      _nameCtrl.text = v.outletName;
-      _contactCtrl.text = v.contactPerson;
-      _orderCtrl.text = v.orderValue?.toString() ?? '';
-      _notesCtrl.text = v.notes;
-      if (MockData.outletTypes.contains(v.outletType)) {
-        _outletType = v.outletType;
-      }
-      if (MockData.purposes.contains(v.purpose)) {
-        _purpose = v.purpose;
-      }
-      _photos = List.of(v.photos);
+    _loadParties();
+    final old = widget.editing;
+    if (old != null) {
+      _notesController.text = old.notes;
+      _customerId = old.customerId;
+      _retailerId = old.retailerId;
+      _partyType = old.customerId != null ? 'Customer' : 'Retailer';
+      _purpose = _purposes.contains(old.purpose) ? old.purpose : 'Other';
+      _visitDate = old.visitDate ?? DateTime.now();
     }
-    if (_needsLocation) loadLocation();
   }
 
-  /// dispose runs when the screen closes. Controllers must be disposed
-  /// to free memory.
+  Future<void> _loadParties() async {
+    try {
+      final results = await Future.wait([
+        ApiService.instance.getCustomers(),
+        ApiService.instance.getRetailers(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _customers = results[0];
+        _retailers = results[1];
+        _loadingParties = false;
+        _loadError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingParties = false;
+        _loadError = e.toString();
+      });
+    }
+  }
+
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _contactCtrl.dispose();
-    _orderCtrl.dispose();
-    _notesCtrl.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
   Future<void> _addPhoto() async {
+    if (_photos.length >= 5) return;
     final bytes = await takePhoto(context);
-    if (bytes == null || !mounted) return; // cancelled, or form closed
-    setState(() {
-      _photos.add(VisitPhoto(formatTime(DateTime.now()), bytes: bytes));
-      _showPhotoError = false;
-    });
+    if (bytes == null || !mounted) return;
+    setState(() => _photos.add(bytes));
   }
 
-  void _removePhoto(int index) => setState(() => _photos.removeAt(index));
-
-  /// Build a Visit object from what is typed in the form.
-  Visit _buildVisit(VisitStatus status) {
-    final now = DateTime.now();
-    final nowLabel = 'Today ${formatTime(now)}';
-    final old = widget.editing;
-    final gpsNote = geo == null ? null : 'GPS verified';
-
-    final event = VisitEvent(
-      title: switch (status) {
-        VisitStatus.draft => 'Saved as draft',
-        _ when old != null && old.status == VisitStatus.correction =>
-          'Resubmitted for approval',
-        _ => 'Submitted for approval',
-      },
-      by: 'You',
-      time: nowLabel,
-      status: status == VisitStatus.draft ? null : VisitStatus.pending,
-      note: old == null ? null : gpsNote, // a draft that just got its location
-    );
-
-    // Order value: empty text -> null, otherwise a number
-    final order = int.tryParse(_orderCtrl.text.replaceAll(',', ''));
-    final name = _nameCtrl.text.trim().isEmpty
-        ? 'Untitled outlet'
-        : _nameCtrl.text.trim();
-
-    if (old != null) {
-      // Editing: keep id and time, change the rest, add a history entry on top.
-      return old.copyWith(
-        outletName: name,
-        area: geo?.place, // null = keep the old value
-        location: geo?.address,
-        geo: geo,
-        outletType: _outletType,
-        purpose: _purpose,
-        contactPerson: _contactCtrl.text.trim(),
-        notes: _notesCtrl.text.trim(),
-        photos: List.of(_photos),
-        orderValue: order,
-        clearOrderValue: order == null,
-        status: status,
-        clearComment:
-            status == VisitStatus.pending, // comment handled -> remove it
-        history: [event, ...old.history],
+  Future<void> _save({required bool submit}) async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_customerId == null && _retailerId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a customer or retailer.')),
       );
+      return;
     }
-
-    final openedLabel = 'Today ${formatTime(_openedAt)}';
-    return Visit(
-      id: VisitStore.instance.newId(),
-      outletName: name,
-      area: geo?.place ?? '',
-      outletType: _outletType,
-      status: status,
-      timeLabel: openedLabel,
-      location: geo?.address ?? '',
-      geo: geo,
-      purpose: _purpose,
-      contactPerson: _contactCtrl.text.trim(),
-      notes: _notesCtrl.text.trim(),
-      photos: List.of(_photos),
-      orderValue: order,
-      history: [
-        if (status != VisitStatus.draft) event,
-        VisitEvent(
-          title: 'Visit created',
-          by: 'You',
-          time: openedLabel,
-          note: gpsNote,
-        ),
-      ],
-    );
-  }
-
-  void _save(VisitStatus status) {
-    final isSubmit = status == VisitStatus.pending;
-
-    if (isSubmit) {
-      // validate() runs every field's validator and shows red error text.
-      final fieldsOk = _formKey.currentState!.validate();
-      final photosOk = _photos.length >= _minPhotos;
-      setState(() => _showPhotoError = !photosOk);
-      if (!fieldsOk || !photosOk) return;
-      if (_needsLocation && geo == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              locationError ?? 'Still finding your location. Please wait.',
-            ),
-          ),
-        );
-        return;
-      }
-    } else if (_nameCtrl.text.trim().isEmpty) {
-      _formKey.currentState!.validate(); // drafts still need an outlet name
+    if (submit && _photos.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add at least one visit photo.')),
+      );
       return;
     }
 
-    final visit = _buildVisit(status);
-    final store = VisitStore.instance;
-    _isEditing ? store.update(visit) : store.add(visit);
+    setState(() => _saving = true);
+    try {
+      final api = ApiService.instance;
+      final old = widget.editing;
+      Map<String, dynamic> saved;
 
-    // Close the form and show a message on the screen underneath.
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          isSubmit ? 'Visit ${visit.id} sent to your Team Lead' : 'Draft saved',
+      final existingId = old == null
+          ? _pendingVisitId
+          : int.tryParse(old.id.toString());
+      if (old == null && existingId == null) {
+        saved = await api.createVisit(
+          customerId: _partyType == 'Customer' ? _customerId : null,
+          retailerId: _partyType == 'Retailer' ? _retailerId : null,
+          visitDate: _visitDate,
+          purpose: _purpose,
+          notes: _notesController.text.trim(),
+        );
+      } else {
+        final id = existingId;
+        if (id == null) throw ApiException('Invalid visit ID.');
+        saved = await api.updateVisit(
+          visitId: id,
+          visitDate: _visitDate,
+          purpose: _purpose,
+          notes: _notesController.text.trim(),
+        );
+      }
+
+      final visitId = int.tryParse(saved['id'].toString()) ?? existingId;
+      if (visitId == null) {
+        throw ApiException('Server returned an invalid visit ID.');
+      }
+      _pendingVisitId = visitId;
+
+      for (var i = _uploadedPhotoCount; i < _photos.length; i++) {
+        await api.uploadVisitEvidence(
+          visitId: visitId,
+          bytes: _photos[i],
+          fileName: 'visit_${visitId}_${i + 1}.jpg',
+        );
+        _uploadedPhotoCount = i + 1;
+      }
+
+      if (submit) {
+        await api.submitVisit(visitId);
+      }
+      await VisitStore.instance.loadVisits(forceRefresh: true);
+
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop(true);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            submit
+                ? 'Visit #$visitId submitted for approval.'
+                : 'Visit #$visitId saved as draft.',
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final parties = _partyType == 'Customer' ? _customers : _retailers;
+    final selectedId = _partyType == 'Customer' ? _customerId : _retailerId;
+
     return Scaffold(
       appBar: AppBar(
-        // An "X" instead of a back arrow, like the design
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          _isEditing ? 'Edit visit #${widget.editing!.id}' : 'New field visit',
-        ),
+        title: Text(widget.editing == null ? 'New field visit' : 'Edit visit'),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _AutoTagBanner(
-              text: _needsLocation
-                  ? (geo == null
-                        ? locationError ?? 'Finding your location…'
-                        : 'Auto-tagged: ${formatTime(_openedAt)} · '
-                              '${geo!.place} (± ${geo!.accuracy} m)')
-                  : 'Auto-tagged: ${widget.editing!.timeLabel} · '
-                        '${widget.editing!.location}',
-              onRetry: locationError == null ? null : loadLocation,
-            ),
-            const SizedBox(height: 16),
-
-            const _Label('Customer / outlet name *'),
-            TextFormField(
-              controller: _nameCtrl,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Sri Sai Traders',
+            if (_loadingParties)
+              const LinearProgressIndicator()
+            else if (_loadError != null)
+              Card(
+                child: ListTile(
+                  title: const Text('Could not load customers and retailers'),
+                  subtitle: Text(_loadError!),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () {
+                      setState(() => _loadingParties = true);
+                      _loadParties();
+                    },
+                  ),
+                ),
               ),
-              // A validator returns an error message, or null when the value is OK.
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Enter the outlet name'
+            const _FieldLabel('Visit date'),
+            OutlinedButton.icon(
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _visitDate,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (picked != null) setState(() => _visitDate = picked);
+                    },
+              icon: const Icon(Icons.calendar_today),
+              label: Text(
+                '${_visitDate.day.toString().padLeft(2, '0')}/${_visitDate.month.toString().padLeft(2, '0')}/${_visitDate.year}',
+              ),
+            ),
+            const SizedBox(height: 14),
+            const _FieldLabel('Party type'),
+            DropdownButtonFormField<String>(
+              initialValue: _partyType,
+              items: const [
+                DropdownMenuItem(value: 'Retailer', child: Text('Retailer')),
+                DropdownMenuItem(value: 'Customer', child: Text('Customer')),
+              ],
+              onChanged: _saving || widget.editing != null
+                  ? null
+                  : (value) => setState(() {
+                      _partyType = value!;
+                      _customerId = null;
+                      _retailerId = null;
+                    }),
+            ),
+            const SizedBox(height: 14),
+            _FieldLabel(_partyType),
+            DropdownButtonFormField<int>(
+              initialValue: parties.any((p) => p['id'] == selectedId)
+                  ? selectedId
                   : null,
-            ),
-            const SizedBox(height: 14),
-
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _Dropdown(
-                    label: 'Outlet type',
-                    value: _outletType,
-                    options: MockData.outletTypes,
-                    onChanged: (v) => setState(() => _outletType = v),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Dropdown(
-                    label: 'Purpose',
-                    value: _purpose,
-                    options: MockData.purposes,
-                    onChanged: (v) => setState(() => _purpose = v),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _Label('Contact person'),
-                      TextFormField(
-                        controller: _contactCtrl,
-                        textCapitalization: TextCapitalization.words,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _Label('Order value (₹)'),
-                      TextFormField(
-                        controller: _orderCtrl,
-                        keyboardType:
-                            TextInputType.number, // number keypad on phones
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        validator: (value) {
-                          if (_purpose == 'Order booking' &&
-                              (value == null || value.isEmpty)) {
-                            return 'Required for orders';
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            const _Label('Visit notes'),
-            TextFormField(controller: _notesCtrl, minLines: 3, maxLines: 5),
-            const SizedBox(height: 14),
-
-            const _Label('Photos * (min 1, max 5)'),
-            _PhotoGrid(
-              photos: _photos,
-              canAdd: _photos.length < _maxPhotos,
-              onAdd: _addPhoto,
-              onRemove: _removePhoto,
-            ),
-            if (_showPhotoError)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text(
-                  'Add at least 1 photo',
-                  style: TextStyle(color: AppColors.correction, fontSize: 12),
-                ),
+              isExpanded: true,
+              hint: Text(
+                _loadingParties
+                    ? 'Loading...'
+                    : 'Select ${_partyType.toLowerCase()}',
               ),
+              items: parties
+                  .map((party) {
+                    final id = int.tryParse(party['id'].toString());
+                    final label = _partyType == 'Customer'
+                        ? party['name']?.toString() ?? 'Customer'
+                        : party['shop_name']?.toString() ?? 'Retailer';
+                    return DropdownMenuItem<int>(
+                      value: id,
+                      child: Text(label, overflow: TextOverflow.ellipsis),
+                    );
+                  })
+                  .where((item) => item.value != null)
+                  .toList(),
+              onChanged: _saving || _loadingParties || widget.editing != null
+                  ? null
+                  : (value) {
+                      setState(() {
+                        if (_partyType == 'Customer') {
+                          _customerId = value;
+                          _retailerId = null;
+                        } else {
+                          _retailerId = value;
+                          _customerId = null;
+                        }
+                      });
+                    },
+              validator: (_) => selectedId == null ? 'Select a party' : null,
+            ),
+            const SizedBox(height: 14),
+            const _FieldLabel('Purpose'),
+            DropdownButtonFormField<String>(
+              initialValue: _purpose,
+              isExpanded: true,
+              items: _purposes
+                  .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                  .toList(),
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _purpose = value!),
+            ),
+            const SizedBox(height: 14),
+            const SizedBox(height: 14),
+            const _FieldLabel('Visit notes'),
+            TextFormField(
+              controller: _notesController,
+              minLines: 3,
+              maxLines: 5,
+              maxLength: 2000,
+              decoration: const InputDecoration(hintText: 'Add visit details'),
+            ),
+            const SizedBox(height: 14),
+            const _FieldLabel('Visit photos (JPG/PNG, max 5 MB each)'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < _photos.length; i++)
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.memory(
+                          _photos[i],
+                          width: 92,
+                          height: 92,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: IconButton.filled(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _saving
+                              ? null
+                              : () => setState(() => _photos.removeAt(i)),
+                          icon: const Icon(Icons.close, size: 16),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (_photos.length < 5)
+                  InkWell(
+                    onTap: _saving ? null : _addPhoto,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 92,
+                      height: 92,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.cardBorder),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_a_photo_outlined),
+                          SizedBox(height: 4),
+                          Text('Add photo', style: TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -345,31 +371,21 @@ class _NewVisitScreenState extends State<NewVisitScreen> with LocationLoader {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    foregroundColor: AppColors.textPrimary,
-                    side: const BorderSide(color: AppColors.cardBorder),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => _save(VisitStatus.draft),
+                  onPressed: _saving ? null : () => _save(submit: false),
                   child: const Text('Save draft'),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  // Smaller text + padding so the label fits on one line
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  onPressed: () => _save(VisitStatus.pending),
-                  child: const Text('Submit for approval', maxLines: 1),
+                  onPressed: _saving ? null : () => _save(submit: true),
+                  child: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Submit for approval'),
                 ),
               ),
             ],
@@ -380,137 +396,16 @@ class _NewVisitScreenState extends State<NewVisitScreen> with LocationLoader {
   }
 }
 
-/// Bar at the top: "Auto-tagged: 11:42 AM · KPHB Colony (± 8 m)".
-/// Red with a Retry button when the location could not be found.
-class _AutoTagBanner extends StatelessWidget {
-  const _AutoTagBanner({required this.text, this.onRetry});
-
-  final String text;
-  final VoidCallback? onRetry; // only set after an error
-
-  @override
-  Widget build(BuildContext context) {
-    final color = onRetry == null ? AppColors.approved : AppColors.correction;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.location_on_outlined, size: 16, color: color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: TextStyle(color: color, fontSize: 13)),
-          ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
-      ),
-    );
-  }
-}
-
-/// Small grey label above a field.
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        text,
-        style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-      ),
-    );
-  }
-}
-
-class _Dropdown extends StatelessWidget {
-  const _Dropdown({
-    required this.label,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String value;
-  final List<String> options;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Label(label),
-        DropdownButtonFormField<String>(
-          initialValue: value,
-          isExpanded:
-              true, // lets long text shrink with "..." instead of overflowing
-          dropdownColor: AppColors.card,
-          items: [
-            for (final o in options) DropdownMenuItem(value: o, child: Text(o)),
-          ],
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _PhotoGrid extends StatelessWidget {
-  const _PhotoGrid({
-    required this.photos,
-    required this.canAdd,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  final List<VisitPhoto> photos;
-  final bool canAdd;
-  final VoidCallback onAdd;
-  final ValueChanged<int> onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    // LayoutBuilder tells us how wide we are, so 3 tiles fit per row.
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 8.0;
-        final size = (constraints.maxWidth - gap * 2) / 3;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (var i = 0; i < photos.length; i++)
-              SizedBox(
-                width: size,
-                child: PhotoTile(
-                  photo: photos[i],
-                  index: i,
-                  onRemove: () => onRemove(i),
-                ),
-              ),
-            if (canAdd)
-              SizedBox(
-                width: size,
-                child: PhotoSlot(
-                  label: 'Camera',
-                  icon: Icons.photo_camera_outlined,
-                  onTap: onAdd,
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      text,
+      style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+    ),
+  );
 }

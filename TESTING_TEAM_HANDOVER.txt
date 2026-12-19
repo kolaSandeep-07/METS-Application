@@ -1,0 +1,273 @@
+METS APPLICATION — TESTING TEAM HANDOVER
+==========================================
+
+1. PROJECT OVERVIEW
+-------------------
+METS (Marketing Executive Tracking System) is a field-force / HRMS application.
+
+Components:
+- Backend: Python + FastAPI.
+- Mobile: one unified Flutter application in Employee-app/ for Employee AND Team Lead roles.
+- Admin: separate web dashboard in Admin-Dashboard/ (confirm exact folder name in the repository).
+- Database: PostgreSQL.
+- Main modules: role-based login, attendance, GPS, customers, retailers, field visits,
+  evidence uploads, visit approvals, notifications, targets, reports and audit logs.
+
+The repository owner retains repository ownership and will grant the testing team
+the required collaborator access. Testers should not transfer repository ownership.
+
+2. IMPORTANT RELEASE SCOPE
+--------------------------
+- Use Employee-app/ for both Employee and Team Lead mobile testing.
+- There is one mobile app and one login flow. The logged-in role determines the
+  dashboard shown.
+- Admin Dashboard is a separate web application.
+- Do not use the legacy TeamLead-app/ as the release mobile app.
+- Face recognition and liveness verification are intentionally DISABLED for
+  this release, as directed by project management. Do not bypass the protection
+  or claim biometric attendance is complete.
+- Requests that require an unconfigured biometric provider may return HTTP 503.
+  Treat this as a documented limitation / blocked scope for this QA cycle.
+- Production deployment and biometric-provider integration are separate future
+  activities; this handover does not claim the product is production-deployed.
+
+3. REPOSITORY ACCESS — HOW TESTERS GET THE CODE
+-----------------------------------------------
+The repository owner will:
+1. Open the METS-Application repository on GitHub.
+2. Open Settings -> Collaborators (or Collaborators and teams).
+3. Select Add people.
+4. Enter each tester's GitHub username or email and send the invitation.
+5. Give the minimum required permission:
+   - Read: suitable for testers who only need to clone, inspect and report issues.
+   - Write: only if testers must push branches or contribute code.
+6. Ask each tester to accept the GitHub invitation.
+
+After accepting, testers can clone the repository:
+
+    git clone https://github.com/kolaSandeep-07/METS-Application.git
+    cd METS-Application
+
+Use the agreed QA branch/release commit. Do not assume that an unmerged feature
+branch is the release version. The project owner should identify the exact branch
+or tag before testing.
+
+4. QA ENVIRONMENT — VALUES TO BE PROVIDED SECURELY
+--------------------------------------------------
+The database verified in the latest handover checks is:
+
+    Database name: mets_handover_test
+    QA database role: mets_qa_user1
+    PostgreSQL port: 5432 (unless the environment owner specifies otherwise)
+
+The QA role's table and sequence privileges were granted successfully in the
+mets_handover_test connection. The verified database showed 21 public tables,
+5 users, 2 employee profiles, 1 Team Lead profile, 3 attendance rows and
+47 audit-log rows.
+
+IMPORTANT:
+- Do not put the QA password in this file, GitHub, chat, screenshots or source code.
+- Send the QA password separately using the company's approved secure channel.
+- The host is NOT automatically localhost for another person's computer.
+  localhost means the tester's own computer. The owner must provide the actual
+  QA database host, VPN/network instructions and whether remote access is enabled.
+- Never expose PostgreSQL port 5432 directly to the public internet.
+- Do not give testers the postgres administrator account.
+- If the company chooses mets_qa1 instead, first verify that it contains the
+  complete restored schema and data, then update the database name consistently
+  in the backend configuration and this handover. Do not point testers at an
+  empty database by mistake.
+
+5. DATABASE CONNECTION — TESTER STEPS
+-------------------------------------
+The database owner must provide:
+- Hostname/IP or approved VPN endpoint.
+- Port (normally 5432).
+- Database name: mets_handover_test.
+- Username: mets_qa_user1.
+- Password through a separate secure channel.
+- SSL requirement / connection instructions, if applicable.
+
+In pgAdmin, each tester should:
+1. Open pgAdmin and choose Register -> Server.
+2. General tab: enter a label such as METS QA.
+3. Connection tab: enter the host, port, maintenance database (mets_handover_test),
+   username (mets_qa_user1) and the separately supplied password.
+4. Save only on a trusted company device; do not save credentials on shared devices.
+5. Connect and open Query Tool.
+6. Run:
+
+    SELECT current_database(), current_user;
+
+    SELECT COUNT(*)
+    FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
+
+Expected for the currently verified handover database:
+- current_database() = mets_handover_test
+- current_user = mets_qa_user1
+- public base tables = 21
+
+If the tester is given a backup file instead of network database access:
+1. Install a compatible PostgreSQL version and pgAdmin on the test machine.
+2. Create an empty database named mets_handover_test.
+3. In pgAdmin, right-click that database -> Restore.
+4. Select the supplied .backup file; format should be Custom.
+5. Restore, then run the verification queries above.
+6. Use the supplied QA role credentials, not the postgres administrator account.
+
+The owner should create a fresh backup immediately before transfer. Example PowerShell
+command (adjust the PostgreSQL installation path if the installed version differs):
+
+    & "C:\Program Files\PostgreSQL\19\bin\pg_dump.exe" -U postgres -h localhost -p 5432 -F c -d mets_handover_test -f ".\mets_handover_test.backup"
+
+The command prompts for the postgres password. Confirm the file exists and has a
+reasonable size before sharing it. Transfer the backup through an approved secure
+company file-sharing channel, not a public repository. Send its password/connection
+details separately. A backup contains application data and must be treated as
+confidential.
+
+6. BACKEND — SETUP AND TEST
+---------------------------
+Use the backend README and dependency file for the exact setup. Typical steps:
+
+    cd Backend
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+    copy .env.example .env
+
+Edit the local .env with the QA database connection string and approved settings.
+Do not commit or share the real .env file. Never paste passwords into GitHub issues.
+
+Run checks:
+
+    python -m compileall app
+    pytest -q
+
+Start locally:
+
+    uvicorn app.main:app --reload
+
+Swagger (local development only):
+
+    http://127.0.0.1:8000/docs
+
+For shared QA, use the approved backend URL supplied by the project owner, not
+127.0.0.1. The backend must be configured to connect to the QA database.
+
+7. FLUTTER MOBILE APP — TEST ON ANDROID
+---------------------------------------
+From the repository root:
+
+    cd Employee-app
+    flutter pub get
+    flutter analyze
+    flutter test
+
+To build a release APK:
+
+    flutter build apk --release
+
+Expected output:
+
+    build\app\outputs\flutter-apk\app-release.apk
+
+The owner should share this APK through the company's approved file-sharing
+channel and identify the build/version being tested.
+
+Tester installation on a physical Android phone:
+1. Download the APK from the approved link.
+2. Open the downloaded APK.
+3. If Android blocks installation, allow installation from that source temporarily
+   in Android settings, if company policy permits.
+4. Install and open the app.
+5. Grant camera and location permissions only when testing the corresponding flows.
+6. Sign in with the QA account supplied for the relevant role.
+7. Test Employee login and Employee dashboard.
+8. Log out; sign in with the Team Lead QA account and verify Team Lead dashboard.
+9. Test navigation, API connectivity, GPS permission/location behaviour and error
+   handling. Record device model and Android version for any issue.
+
+Do not install an APK from an unknown source. Do not use real employee credentials
+or personal data in QA.
+
+8. ADMIN DASHBOARD
+------------------
+Use the dashboard README for setup and the QA environment configuration.
+The project owner must provide the actual QA dashboard URL before testing.
+
+Dashboard URL: TO BE PROVIDED BY PROJECT OWNER
+Backend QA URL: TO BE PROVIDED BY PROJECT OWNER
+APK download link: TO BE PROVIDED BY PROJECT OWNER
+
+Verify Admin login, dashboard loading, employee/team views, attendance, customer
+and retailer modules, visits, approvals, reports and audit-log views as permitted
+by the Admin QA role.
+
+9. TEST CASES / TEST AREAS
+--------------------------
+Mark each test PASS, FAIL, BLOCKED or NOT RUN.
+
+- Login, logout and role-based navigation.
+- Employee and Team Lead access boundaries.
+- Attendance history and today's attendance.
+- GPS permission and location capture on a physical Android device.
+- Customer and retailer create/read/update/delete, search and filters.
+- Field visit creation, editing, submission and history.
+- Visit evidence upload and retrieval.
+- Visit approval, rejection, reason and resubmission.
+- Notifications.
+- Targets, reports and dashboard data.
+- Audit-log creation, filtering and access restrictions.
+- API validation, unauthorized access, invalid input and error handling.
+- Responsive Admin Dashboard behaviour.
+- Face recognition/liveness: intentionally disabled; report as BLOCKED / OUT OF
+  SCOPE for this QA cycle. Protected attendance requests may return HTTP 503.
+  Do not mark a blocked biometric operation as a successful attendance.
+
+10. DEFECT REPORTING
+--------------------
+For every defect, record:
+- Module and screen/API endpoint.
+- QA environment and app/build version.
+- Test account role only (never password, token or secret).
+- Device model and Android version, if mobile.
+- Exact reproduction steps.
+- Expected result and actual result.
+- Screenshot/video or sanitized API response, if useful.
+- Severity: Critical, High, Medium or Low.
+
+Report defects using the company's agreed issue tracker or communication channel.
+Do not include personal data, passwords, access tokens or database dumps in reports.
+
+11. SECURITY AND HANDOVER RULES
+-------------------------------
+- Repository access and database access are separate. A GitHub collaborator
+  invitation does NOT grant database access.
+- Share source code through GitHub collaborator access.
+- Share APK and database backup through approved company file-sharing channels.
+- Share passwords separately through an approved secure channel.
+- Do not commit .env, secrets, passwords, database backups, production data or
+  personal employee/customer data.
+- Do not give testers the database administrator password.
+- Keep the repository under the project owner's account. Transfer ownership only
+  if formally requested and approved by the company.
+- Testers should report defects; the project owner/development team controls
+  code changes and release decisions.
+
+12. HANDOVER CHECKLIST FOR PROJECT OWNER
+----------------------------------------
+[ ] Confirm the exact QA branch/tag/commit to test.
+[ ] Invite testers as GitHub collaborators with minimum required permission.
+[ ] Provide approved QA backend URL and Admin Dashboard URL.
+[ ] Provide QA mobile APK link and build version.
+[ ] Confirm mets_handover_test is the intended shared QA database.
+[ ] Provide database host/VPN details and mets_qa_user1 password securely.
+[ ] Provide a fresh database backup securely if testers need a local restore.
+[ ] Provide Employee, Team Lead and Admin QA accounts securely.
+[ ] Confirm testers can connect to the backend and database.
+[ ] Receive test results and defect list from the testing team.
+
+END OF HANDOVER
+================

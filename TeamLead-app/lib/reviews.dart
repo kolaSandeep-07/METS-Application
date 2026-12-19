@@ -119,7 +119,7 @@ class ReviewList extends StatelessWidget {
                       ],
                       const SizedBox(height: 5),
                       Caption(
-                        '${visit.employee.name} · ${visit.start} · ${visit.photos.length} ${visit.photos.length == 1 ? 'photo' : 'photos'}',
+                        '${visit.employee.name} · ${visit.start} · ${visit.photos.length} evidence file(s)',
                       ),
                     ],
                   ),
@@ -164,7 +164,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
     );
     if (!mounted) return;
     _navigating = false;
-    if (submitted == true) _outcome();
+    if (submitted == true) Navigator.of(context).pop(true);
   }
 
   @override
@@ -204,7 +204,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              title('Photos', size: 14),
+              title('Evidence records', size: 14),
               const SizedBox(height: 9),
               Row(
                 children: [
@@ -227,18 +227,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             children: [
               title('Location', size: 14),
               const SizedBox(height: 8),
-              SchematicMap(
-                height: 130,
-                markers: visit.mismatch
-                    ? const [
-                        MapMarker('Outlet', -.63, -.32, lightBlue),
-                        MapMarker('Photo', .60, .43, salmon),
-                      ]
-                    : const [MapMarker('Visit', .05, .06, lightBlue)],
-              ),
-              const SizedBox(height: 8),
-              Caption(visit.coordinates, color: textMain, bold: true),
-              Caption('${visit.area} · ${visit.distance}'),
+              const Caption('The visit history endpoint does not return outlet coordinates or photo GPS metadata. Location map is unavailable.'),
             ],
           ),
         ),
@@ -247,14 +236,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               title('Timestamps', size: 14),
-              TextRow('Visit started', visit.start),
-              TextRow(
-                visit.photos.length == 1 ? 'Photo taken' : 'Photos taken',
-                visit.photos.length == 1
-                    ? visit.photos.first.time
-                    : '${visit.photos.first.time} – ${visit.photos.last.time}',
-                divider: true,
-              ),
+              TextRow('Date / time', visit.start),
               TextRow('Submitted', visit.submitted, divider: true),
             ],
           ),
@@ -272,7 +254,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
         Note(
           visit.mismatch
               ? 'This visit is on hold until its location mismatch is resolved.'
-              : 'If approved, this visit counts towards eligible field visits and sales value.',
+              : 'Only approved visits contribute to backend-calculated visit targets where configured.',
           icon: Icons.info_outline,
         ),
       ],
@@ -288,10 +270,13 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               color: orange,
             )
           else
-            primary('Approve', () {
-              if (!_navigating &&
-                  widget.data.decide(visit, VisitStatus.approved))
-                _outcome();
+            primary('Approve', () async {
+              if (_navigating) return;
+              final approved = await widget.data.decide(
+                visit,
+                VisitStatus.approved,
+              );
+              if (approved && mounted) await _outcome();
             }),
           const SizedBox(height: 7),
           Row(
@@ -334,26 +319,6 @@ class _EvidenceTile extends StatelessWidget {
   Widget build(BuildContext context) => Panel(
     color: evidence.color,
     padding: const EdgeInsets.all(8),
-    onTap: () => showDialog<void>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(evidence.label),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(evidence.icon, size: 70, color: lightBlue),
-            const SizedBox(height: 12),
-            Caption('Sample evidence · ${evidence.time}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -364,7 +329,7 @@ class _EvidenceTile extends StatelessWidget {
           maxLines: 2,
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
         ),
-        Caption(evidence.time),
+        const Caption('File preview is not provided by the current API'),
       ],
     ),
   );
@@ -454,15 +419,22 @@ class _DecisionFormState extends State<_DecisionForm> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    final saved = widget.data.decide(
+    final saved = await widget.data.decide(
       widget.visit,
       widget.status,
       reason: _reason,
       notes: _notes.text,
     );
-    if (saved) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    if (saved) {
+      Navigator.of(context).pop(true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.data.loadError ?? 'The review could not be saved.')),
+      );
+    }
   }
 
   @override
@@ -629,23 +601,20 @@ class VisitOutcomePage extends StatelessWidget {
       heading,
       helper,
       effect,
-      action,
       icon,
       color,
     ) = switch (decision.status) {
       VisitStatus.approved => (
         'Visit approved',
         'Decision recorded for ${visit.employee.firstName}.',
-        'Counts towards eligible field visits and sales value.',
-        'Approved',
+        'Counts toward eligible visit targets where configured.',
         Icons.check_circle_outline,
         green,
       ),
       VisitStatus.correction => (
         'Sent back to ${visit.employee.firstName}',
         'The visit can return after resubmission.',
-        'Does not count towards targets until approved.',
-        'Correction requested',
+        'Does not count toward targets until approved.',
         Icons.check_circle_outline,
         salmon,
       ),
@@ -653,7 +622,6 @@ class VisitOutcomePage extends StatelessWidget {
         'Visit rejected',
         'Decision recorded for ${visit.employee.firstName}.',
         'Does not count towards targets.',
-        'Rejected',
         Icons.cancel_outlined,
         muted,
       ),
@@ -661,14 +629,11 @@ class VisitOutcomePage extends StatelessWidget {
         'Sent to Admin',
         'Escalation recorded for Admin review.',
         'On hold. Does not count towards targets.',
-        'Escalated to Admin',
         Icons.check_circle_outline,
         lightBlue,
       ),
       _ => throw StateError('An outcome screen requires a recorded decision.'),
     };
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(decision.time));
     return Scaffold(
       appBar: pageBar('Visit #${visit.id}'),
       body: PageList(
@@ -690,42 +655,17 @@ class VisitOutcomePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                title('Audit history'),
-                const SizedBox(height: 12),
-                _AuditItem(
-                  action,
-                  'Priya Sharma (TL-2041) · $time',
-                  color: color,
-                  stages: [
-                    StatusPill.visit(VisitStatus.pending),
-                    const Caption('→'),
-                    StatusPill.visit(decision.status),
-                  ],
-                  note: decision.reason == null
-                      ? null
-                      : '${decision.reason}: ${decision.notes}',
-                ),
-                _AuditItem(
-                  'Submitted for approval',
-                  '${visit.employee.name} (${visit.employee.id}) · ${visit.submitted}',
-                  color: yellow,
-                  stages: [
-                    const StatusPill('Draft', muted, line),
-                    const Caption('→'),
-                    StatusPill.visit(VisitStatus.pending),
-                  ],
-                ),
-                _AuditItem(
-                  'Visit created',
-                  '${visit.employee.name} (${visit.employee.id}) · ${visit.start}',
-                  color: muted,
-                  stages: const [StatusPill('Draft', muted, line)],
-                ),
+                title('Saved review decision'),
+                const SizedBox(height: 8),
+                Text('The backend now records this visit as ${decision.status.label.toLowerCase()}.'),
+                if (decision.reason != null && decision.reason!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Caption('Reason: ${decision.reason}', color: textMain),
+                ],
+                const SizedBox(height: 6),
+                const Caption('A detailed audit timeline is not currently returned to this screen.'),
               ],
             ),
-          ),
-          const Note(
-            'Audit entries are read-only during this prototype session.',
           ),
         ],
       ),
@@ -737,54 +677,4 @@ class VisitOutcomePage extends StatelessWidget {
       ),
     );
   }
-}
-
-class _AuditItem extends StatelessWidget {
-  const _AuditItem(
-    this.label,
-    this.actor, {
-    required this.color,
-    required this.stages,
-    this.note,
-  });
-  final String label, actor;
-  final Color color;
-  final List<Widget> stages;
-  final String? note;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 11),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Icon(Icons.circle, color: color, size: 9),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              title(label, size: 13),
-              Caption(actor),
-              const SizedBox(height: 5),
-              Wrap(
-                spacing: 5,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: stages,
-              ),
-              if (note != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Caption(note!, color: textMain),
-                ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }

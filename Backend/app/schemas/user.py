@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 class UserCreate(BaseModel):
     full_name: str
@@ -16,9 +16,15 @@ class UserResponse(BaseModel):
     class Config:
         from_attributes = True
 
-from pydantic import BaseModel, EmailStr
-
+from typing import Optional
 
 class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str
+    email: Optional[EmailStr] = None
+    identifier: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    password: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def require_login_identifier(self):
+        if not self.email and not self.identifier:
+            raise ValueError("Provide email or employee ID/mobile number")
+        return self

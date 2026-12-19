@@ -1,47 +1,104 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/visit.dart';
-import 'mock_data.dart';
+import 'api_service.dart';
 
-/// One shared place that holds the list of visits while the app runs.
-///
-/// Why? When you submit a new visit on the form screen, the Visits list
-/// and the Home screen must both update. A ValueNotifier holds a value and
-/// notifies every ValueListenableBuilder that is listening when it changes.
-/// (This is the simplest kind of "state management" in Flutter. Bigger apps
-/// often use packages like Provider or Riverpod — same idea.)
-///
-/// Backend later: add() and update() would also POST/PUT to the FastAPI
-/// server, and the initial list would come from GET /visits.
-class VisitStore {
+class VisitStore extends ChangeNotifier {
   VisitStore._();
 
-  /// The single shared instance ("singleton"): use VisitStore.instance.
   static final instance = VisitStore._();
 
-  final ValueNotifier<List<Visit>> visits = ValueNotifier(
-    List.of(MockData.visits),
-  );
+  final ValueNotifier<List<Visit>> visits = ValueNotifier<List<Visit>>([]);
 
-  int _nextNumber = 2292;
+  bool isLoading = false;
+  String? error;
+  bool _hasLoaded = false;
 
-  /// Next temporary id, e.g. "FV-2292". The backend will assign real ids.
-  String newId() => 'FV-${_nextNumber++}';
+  int _nextNumber = 1;
+
+  String newId() => 'LOCAL-${_nextNumber++}';
+
+  Future<void> loadVisits({bool forceRefresh = false}) async {
+    if (isLoading) return;
+
+    if (_hasLoaded && !forceRefresh) return;
+
+    isLoading = true;
+    error = null;
+    notifyListeners();
+
+    try {
+      final api = ApiService.instance;
+      final response = await api.getVisits();
+      List<Map<String, dynamic>> customers = [];
+      List<Map<String, dynamic>> retailers = [];
+      try {
+        final parties = await Future.wait([
+          api.getCustomers(),
+          api.getRetailers(),
+        ]);
+        customers = parties[0];
+        retailers = parties[1];
+      } catch (_) {
+        // Keep visit history usable even if the party directory is temporarily unavailable.
+      }
+      final customerNames = {
+        for (final item in customers)
+          item['id'].toString(): item['name']?.toString() ?? '',
+      };
+      final retailerNames = {
+        for (final item in retailers)
+          item['id'].toString(): item['shop_name']?.toString() ?? '',
+      };
+      final loadedVisits = response
+          .map(
+            (item) => Visit.fromBackendJson(
+              item,
+              customerName: customerNames[item['customer_id']?.toString()],
+              retailerName: retailerNames[item['retailer_id']?.toString()],
+            ),
+          )
+          .toList();
+
+      visits.value = loadedVisits;
+      _hasLoaded = true;
+    } catch (e) {
+      error = e.toString();
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
 
   Visit? byId(String id) {
-    for (final v in visits.value) {
-      if (v.id == id) return v;
+    for (final visit in visits.value) {
+      if (visit.id == id) {
+        return visit;
+      }
     }
+
     return null;
   }
 
-  /// Add a new visit at the top of the list.
-  void add(Visit visit) => visits.value = [visit, ...visits.value];
+  void add(Visit visit) {
+    visits.value = [visit, ...visits.value];
+    notifyListeners();
+  }
 
-  /// Replace an existing visit (same id) with an updated copy.
-  /// We build a NEW list on purpose: ValueNotifier only notifies listeners
-  /// when its value is a different object.
-  void update(Visit visit) => visits.value = [
-    for (final v in visits.value) v.id == visit.id ? visit : v,
-  ];
+  void update(Visit visit) {
+    visits.value = [
+      for (final existing in visits.value)
+        existing.id == visit.id ? visit : existing,
+    ];
+
+    notifyListeners();
+  }
+
+  void clear() {
+    visits.value = [];
+    _hasLoaded = false;
+    error = null;
+    isLoading = false;
+    notifyListeners();
+  }
 }

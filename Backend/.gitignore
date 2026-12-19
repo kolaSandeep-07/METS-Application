@@ -11,3 +11,4 @@ __pycache__/
 # Local test files (optional)
 test_db.py
 test_security.py
+uploads/

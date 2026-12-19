@@ -31,6 +31,8 @@ router = APIRouter(
     response_model=list[TeamEmployeeResponse]
 )
 def get_my_team_employees(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_roles("team_lead")
@@ -58,9 +60,13 @@ def get_my_team_employees(
         .filter(
             Team.team_lead_user_id == current_user.id,
             Team.is_active == True,
-            EmployeeProfile.is_active == True,
-            User.is_active == True
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
+        .order_by(EmployeeProfile.id.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -77,6 +83,8 @@ def get_team_attendance(
         default=None,
         description="Filter attendance by date (YYYY-MM-DD)",
     ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_roles("team_lead")
@@ -117,7 +125,9 @@ def get_team_attendance(
         .filter(
             Team.team_lead_user_id == current_user.id,
             Team.is_active == True,
-            EmployeeProfile.is_active == True,
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
     )
 
@@ -129,6 +139,8 @@ def get_team_attendance(
     records = (
         query
         .order_by(Attendance.attendance_date.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -158,55 +170,48 @@ def get_team_attendance_summary(
         .filter(
             Team.team_lead_user_id == current_user.id,
             Team.is_active == True,
-            EmployeeProfile.is_active == True,
-            User.is_active == True,
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
         .scalar()
     )
 
-    # Get today's attendance records for this Team Lead
-    attendance_records = (
-        db.query(Attendance)
-        .join(
-            EmployeeProfile,
-            Attendance.employee_id == EmployeeProfile.id,
+    # Aggregate today's attendance in SQL instead of loading every row.
+    attendance_counts = (
+        db.query(
+            func.count(Attendance.id).label("present_today"),
+            func.count(Attendance.id)
+            .filter(Attendance.approval_status == "pending")
+            .label("pending_approvals"),
+            func.count(Attendance.id)
+            .filter(Attendance.approval_status == "approved")
+            .label("approved_attendance"),
+            func.count(Attendance.id)
+            .filter(Attendance.approval_status == "rejected")
+            .label("rejected_attendance"),
         )
-        .join(
-            Team,
-            EmployeeProfile.team_id == Team.id,
-        )
+        .join(EmployeeProfile, Attendance.employee_id == EmployeeProfile.id)
+        .join(Team, EmployeeProfile.team_id == Team.id)
+        .join(User, EmployeeProfile.user_id == User.id)
         .filter(
             Team.team_lead_user_id == current_user.id,
-            Team.is_active == True,
-            EmployeeProfile.is_active == True,
+            Team.is_active.is_(True),
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
             Attendance.attendance_date == today,
+            Attendance.check_in.isnot(None),
         )
-        .all()
-    )
-
-    present_today = len(attendance_records)
-
-    pending_approvals = sum(
-        1 for record in attendance_records
-        if record.approval_status == "pending"
-    )
-
-    approved_attendance = sum(
-        1 for record in attendance_records
-        if record.approval_status == "approved"
-    )
-
-    rejected_attendance = sum(
-        1 for record in attendance_records
-        if record.approval_status == "rejected"
+        .one()
     )
 
     return {
         "total_employees": total_employees or 0,
-        "present_today": present_today,
-        "pending_approvals": pending_approvals,
-        "approved_attendance": approved_attendance,
-        "rejected_attendance": rejected_attendance,
+        "present_today": attendance_counts.present_today,
+        "pending_approvals": attendance_counts.pending_approvals,
+        "approved_attendance": attendance_counts.approved_attendance,
+        "rejected_attendance": attendance_counts.rejected_attendance,
     }
 
 @router.get(
@@ -223,6 +228,8 @@ def get_employee_attendance_history(
         default=None,
         description="End date (YYYY-MM-DD)",
     ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("team_lead")),
 ):
@@ -267,8 +274,10 @@ def get_employee_attendance_history(
         .filter(
             EmployeeProfile.id == employee_id,
             Team.team_lead_user_id == current_user.id,
-            Team.is_active == True,
-            EmployeeProfile.is_active == True,
+            Team.is_active.is_(True),
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
     )
 
@@ -285,6 +294,8 @@ def get_employee_attendance_history(
     return (
         query
         .order_by(Attendance.attendance_date.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 

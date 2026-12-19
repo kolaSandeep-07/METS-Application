@@ -62,3 +62,23 @@ class AdminEmployeeUpdate(BaseModel):
     shift_start: Optional[time] = None
     shift_end: Optional[time] = None
     is_active: Optional[bool] = None
+
+
+
+class EmployeeSelfResponse(BaseModel):
+    """Combined account and employee profile for the employee home/profile screens."""
+    id: int
+    user_id: int
+    full_name: str
+    email: EmailStr
+    role: str
+    employee_code: str
+    mobile: Optional[str] = None
+    date_of_joining: Optional[date] = None
+    territory: Optional[str] = None
+    shift_start: Optional[time] = None
+    shift_end: Optional[time] = None
+    team_id: Optional[int] = None
+    team_name: Optional[str] = None
+    team_lead_name: Optional[str] = None
+    is_active: bool

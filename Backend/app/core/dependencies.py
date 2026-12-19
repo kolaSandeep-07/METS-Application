@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models.user import User
+from app.models.employee import EmployeeProfile
+from app.models.team_lead import TeamLeadProfile
 from app.core.security import decode_access_token
 
 
@@ -69,6 +71,30 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is inactive"
         )
+
+    # Re-check role-specific profile state on every authenticated request.
+    # This immediately revokes access when an admin deactivates a profile,
+    # even if the user still holds a previously issued, unexpired JWT.
+    if user.role == "employee":
+        active_profile = db.query(EmployeeProfile.id).filter(
+            EmployeeProfile.user_id == user.id,
+            EmployeeProfile.is_active.is_(True),
+        ).first()
+        if not active_profile:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Employee profile is inactive or unavailable",
+            )
+    elif user.role == "team_lead":
+        active_profile = db.query(TeamLeadProfile.id).filter(
+            TeamLeadProfile.user_id == user.id,
+            TeamLeadProfile.is_active.is_(True),
+        ).first()
+        if not active_profile:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Team Lead profile is inactive or unavailable",
+            )
 
     return user
 

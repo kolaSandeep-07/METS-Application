@@ -37,10 +37,14 @@ def review_attendance(
             Team,
             EmployeeProfile.team_id == Team.id,
         )
+        .join(User, User.id == EmployeeProfile.user_id)
         .filter(
             Attendance.id == attendance_id,
             Team.team_lead_user_id == current_user.id,
-            Team.is_active == True,
+            Team.is_active.is_(True),
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
         )
         .first()
     )

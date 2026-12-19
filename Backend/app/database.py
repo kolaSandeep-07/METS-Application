@@ -1,40 +1,30 @@
-
 import os
+
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-# Load environment variables from .env
+# Load environment variables from the Backend/.env file (if present).
 load_dotenv()
 
-# Read database URL from .env
 DATABASE_URL = os.getenv("DATABASE_URL")
-
 if not DATABASE_URL:
-    raise ValueError("DATABASE_URL is missing from .evn")
+    raise ValueError("DATABASE_URL is missing from .env")
 
-# Create database connection
-engine = create_engine(DATABASE_URL, echo=True)
+# SQL logging is disabled by default; enable explicitly when debugging.
+SQLALCHEMY_ECHO = os.getenv("SQLALCHEMY_ECHO", "false").strip().lower() in {
+    "1", "true", "yes", "on"
+}
 
-# Create database session
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine
-)
-
-# Base class for database models
-Base = declarative_base()
-
-from sqlalchemy.orm import sessionmaker
-
-# Keep your existing engine and Base definitions
+engine = create_engine(DATABASE_URL, echo=SQLALCHEMY_ECHO)
 
 SessionLocal = sessionmaker(
     autocommit=False,
     autoflush=False,
     bind=engine,
 )
+
+Base = declarative_base()
 
 
 def get_database():

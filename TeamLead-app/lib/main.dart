@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api_service.dart';
+
 import 'auth.dart';
-import 'field_work.dart';
-import 'field_work_data.dart';
 import 'models.dart';
 import 'overview.dart';
 import 'performance.dart';
@@ -62,45 +62,19 @@ class TeamLeadShell extends StatefulWidget {
   State<TeamLeadShell> createState() => _TeamLeadShellState();
 }
 
-class _TeamLeadShellState extends State<TeamLeadShell>
-    with WidgetsBindingObserver {
-  final _fieldWork = FieldWorkData();
+class _TeamLeadShellState extends State<TeamLeadShell> {
   _Tab _tab = _Tab.home;
-  bool _monthly = false;
   VisitStatus _reviewStatus = VisitStatus.pending;
   Employee? _reviewEmployee;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _fieldWork.setForeground(
-      lifecycle == null || lifecycle == AppLifecycleState.resumed,
-    );
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _fieldWork.setForeground(true);
-    } else if (state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      _fieldWork.setForeground(false);
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _fieldWork.dispose();
-    super.dispose();
+    widget.data.load();
   }
 
   void _selectTab(_Tab tab) => setState(() {
     _tab = tab;
-    _monthly = false;
     _reviewEmployee = null;
     _reviewStatus = VisitStatus.pending;
   });
@@ -109,11 +83,6 @@ class _TeamLeadShellState extends State<TeamLeadShell>
     _tab = _Tab.reviews;
     _reviewEmployee = employee;
     _reviewStatus = VisitStatus.pending;
-  });
-
-  void _openMonthly() => setState(() {
-    _tab = _Tab.performance;
-    _monthly = true;
   });
 
   Future<void> _openEmployee(Employee employee) async {
@@ -143,8 +112,7 @@ class _TeamLeadShellState extends State<TeamLeadShell>
           onReviews: () => _reviews(),
           onMap: _map,
           onTargets: () => _selectTab(_Tab.performance),
-          onPayroll: _openMonthly,
-          fieldWork: _fieldWork,
+          onPayroll: () => openPage<void>(context, const PayrollVerificationPage()),
         ),
         _Tab.reviews => ReviewList(
           data: data,
@@ -158,27 +126,25 @@ class _TeamLeadShellState extends State<TeamLeadShell>
           onMap: _map,
           onEmployee: _openEmployee,
         ),
-        _Tab.performance =>
-          _monthly
-              ? MonthlyPage(
-                  data: data,
-                  onBack: () => setState(() => _monthly = false),
-                )
-              : TargetsPage(data: data, onMonthly: _openMonthly),
+        _Tab.performance => TargetsPage(data: data),
         _Tab.profile => ProfilePage(
           data: data,
           onTeam: () => _selectTab(_Tab.team),
-          onMonthly: _openMonthly,
-          onAttendance: () =>
-              openPage<void>(context, LeadAttendanceReport(data: _fieldWork)),
-          onEmployeeAttendance: () => openPage<void>(
-            context,
-            EmployeeAttendanceDirectory(employees: data.employees),
+          onMonthly: () => openPage<void>(context, const PayrollVerificationPage()),
+          onAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Team Lead personal attendance is not exposed by the current backend API.')),
           ),
-          onLogout: () => Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute<void>(builder: (_) => widget.login()),
-            (_) => false,
+          onEmployeeAttendance: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Open a team member to see the attendance record currently returned by the backend. Full history is being integrated.')),
           ),
+          onLogout: () async {
+            await TeamLeadApiService.instance.logout();
+            if (!context.mounted) return;
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute<void>(builder: (_) => widget.login()),
+              (_) => false,
+            );
+          },
         ),
       };
       return Scaffold(

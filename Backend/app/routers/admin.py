@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, require_roles
@@ -10,6 +11,7 @@ from app.schemas.team import TeamCreate, TeamResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.models.employee import EmployeeProfile
+from app.models.team_lead import TeamLeadProfile
 from app.core.security import hash_password
 
 from datetime import datetime
@@ -59,10 +61,13 @@ def create_team(
         )
 
     # Validate the selected Team Lead
-    team_lead = db.query(User).filter(
+    team_lead = db.query(User).join(
+        TeamLeadProfile, TeamLeadProfile.user_id == User.id
+    ).filter(
         User.id == team_data.team_lead_user_id,
         User.role == "team_lead",
-        User.is_active == True
+        User.is_active.is_(True),
+        TeamLeadProfile.is_active.is_(True),
     ).first()
 
     if not team_lead:
@@ -221,6 +226,8 @@ def get_all_teams(
     response_model=list[TeamEmployeeResponse]
 )
 def get_all_employees(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin")),
 ):
@@ -240,6 +247,8 @@ def get_all_employees(
             User.id == EmployeeProfile.user_id
         )
         .order_by(EmployeeProfile.id.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 
@@ -258,6 +267,8 @@ def get_all_attendance(
         default=None,
         description="Filter by team ID",
     ),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin")),
 ):
@@ -310,6 +321,8 @@ def get_all_attendance(
     return (
         query
         .order_by(Attendance.attendance_date.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
 @router.get("/dashboard-summary")
@@ -323,25 +336,48 @@ def get_admin_dashboard_summary(
 
     total_employees = (
         db.query(func.count(EmployeeProfile.id))
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .scalar()
-    )
+    ) or 0
 
     total_teams = (
         db.query(func.count(Team.id))
+        .filter(Team.is_active.is_(True))
         .scalar()
-    )
+    ) or 0
 
     employees_checked_in_today = (
         db.query(func.count(func.distinct(Attendance.employee_id)))
-        .filter(Attendance.attendance_date == today)
+        .join(EmployeeProfile, EmployeeProfile.id == Attendance.employee_id)
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            Attendance.attendance_date == today,
+            Attendance.check_in.isnot(None),
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+            User.role == "employee",
+        )
         .scalar()
-    )
+    ) or 0
 
     pending_approvals = (
         db.query(func.count(Attendance.id))
-        .filter(Attendance.approval_status == "pending")
+        .join(EmployeeProfile, EmployeeProfile.id == Attendance.employee_id)
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(
+            Attendance.attendance_date == today,
+            Attendance.check_in.isnot(None),
+            Attendance.approval_status == "pending",
+            EmployeeProfile.is_active.is_(True),
+            User.is_active.is_(True),
+        )
         .scalar()
-    )
+    ) or 0
 
     return {
         "total_employees": total_employees,
@@ -376,6 +412,12 @@ def deactivate_employee(
         )
 
     employee.is_active = False
+
+    # Deactivate the linked login account as well; otherwise the employee
+    # could continue authenticating even though the profile is inactive.
+    linked_user = db.query(User).filter(User.id == employee.user_id).first()
+    if linked_user:
+        linked_user.is_active = False
 
     db.commit()
     db.refresh(employee)
@@ -425,7 +467,10 @@ def update_employee(
         if team_id is not None:
             team = (
                 db.query(Team)
-                .filter(Team.id == team_id)
+                .filter(
+                    Team.id == team_id,
+                    Team.is_active.is_(True),
+                )
                 .first()
             )
 
@@ -434,6 +479,19 @@ def update_employee(
                     status_code=404,
                     detail="Team not found",
                 )
+
+    # Validate email uniqueness before changing the linked login account.
+    if "email" in update_data and update_data["email"]:
+        duplicate_email = (
+            db.query(User)
+            .filter(
+                User.email == update_data["email"],
+                User.id != employee.user_id,
+            )
+            .first()
+        )
+        if duplicate_email:
+            raise HTTPException(status_code=409, detail="Email is already registered")
 
     # Validate mobile number uniqueness
     if "mobile" in update_data and update_data["mobile"]:
@@ -465,6 +523,10 @@ def update_employee(
     if "email" in update_data:
         user.email = update_data.pop("email")
 
+    # Keep login access synchronized with the employee profile status.
+    if "is_active" in update_data:
+        user.is_active = update_data["is_active"]
+
     # Update employee profile fields
     for field, value in update_data.items():
         setattr(employee, field, value)
@@ -484,3 +546,165 @@ def update_employee(
         "territory": employee.territory,
         "is_active": employee.is_active,
     }
+
+
+class AdminTeamLeadCreate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8)
+    team_lead_code: str = Field(min_length=1, max_length=30)
+    mobile: Optional[str] = None
+
+
+class AdminTeamUpdate(BaseModel):
+    team_name: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    team_lead_user_id: Optional[int] = None
+    territory: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+@router.post("/team-leads", status_code=status.HTTP_201_CREATED)
+def create_team_lead(
+    data: AdminTeamLeadCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    if db.query(User).filter(User.email == data.email).first():
+        raise HTTPException(status_code=409, detail="Email is already registered.")
+    if db.query(TeamLeadProfile).filter(
+        TeamLeadProfile.team_lead_code == data.team_lead_code
+    ).first():
+        raise HTTPException(status_code=409, detail="Team Lead code already exists.")
+
+    user = User(
+        full_name=data.full_name,
+        email=data.email,
+        hashed_password=hash_password(data.password),
+        role="team_lead",
+        is_active=True,
+    )
+    db.add(user)
+    try:
+        db.flush()
+        profile = TeamLeadProfile(
+            user_id=user.id,
+            team_lead_code=data.team_lead_code,
+            mobile=data.mobile,
+            is_active=True,
+        )
+        db.add(profile)
+        db.commit()
+        db.refresh(user)
+        db.refresh(profile)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Team Lead account conflicts with existing data.")
+
+    return {
+        "user_id": user.id,
+        "profile_id": profile.id,
+        "full_name": user.full_name,
+        "email": user.email,
+        "role": user.role,
+        "team_lead_code": profile.team_lead_code,
+        "mobile": profile.mobile,
+        "is_active": profile.is_active,
+    }
+
+
+@router.get("/team-leads")
+def list_team_leads(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    rows = (
+        db.query(User, TeamLeadProfile, Team)
+        .outerjoin(TeamLeadProfile, TeamLeadProfile.user_id == User.id)
+        .outerjoin(Team, Team.team_lead_user_id == User.id)
+        .filter(User.role == "team_lead")
+        .order_by(User.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "user_id": user.id,
+            "profile_id": profile.id if profile else None,
+            "full_name": user.full_name,
+            "email": user.email,
+            "team_lead_code": profile.team_lead_code if profile else None,
+            "mobile": profile.mobile if profile else None,
+            "team_id": team.id if team else None,
+            "team_name": team.team_name if team else None,
+            "is_active": user.is_active and (profile.is_active if profile else True),
+        }
+        for user, profile, team in rows
+    ]
+
+
+@router.patch("/teams/{team_id}", response_model=TeamResponse)
+def update_team(
+    team_id: int,
+    data: AdminTeamUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    team = db.query(Team).filter(Team.id == team_id).first()
+    if not team:
+        raise HTTPException(status_code=404, detail="Team not found.")
+
+    updates = data.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(status_code=400, detail="Provide at least one field to update.")
+
+    if "team_name" in updates and updates["team_name"] != team.team_name:
+        duplicate = db.query(Team).filter(
+            Team.team_name == updates["team_name"],
+            Team.id != team_id,
+        ).first()
+        if duplicate:
+            raise HTTPException(status_code=409, detail="Team name already exists.")
+
+    if "team_lead_user_id" in updates and updates["team_lead_user_id"] is not None:
+        lead = db.query(User).join(
+            TeamLeadProfile, TeamLeadProfile.user_id == User.id
+        ).filter(
+            User.id == updates["team_lead_user_id"],
+            User.role == "team_lead",
+            User.is_active.is_(True),
+            TeamLeadProfile.is_active.is_(True),
+        ).first()
+        if not lead:
+            raise HTTPException(status_code=404, detail="Active Team Lead account not found.")
+        assigned = db.query(Team).filter(
+            Team.team_lead_user_id == lead.id,
+            Team.id != team_id,
+        ).first()
+        if assigned:
+            raise HTTPException(status_code=409, detail="Team Lead already manages another team.")
+
+    for field, value in updates.items():
+        setattr(team, field, value)
+    db.commit()
+    db.refresh(team)
+    return team
+
+
+@router.patch("/teams/{team_id}/deactivate", response_model=TeamResponse)
+def deactivate_team(
+    team_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    team = db.query(Team).filter(Team.id == team_id).first()
+    if not team:
+        raise HTTPException(status_code=404, detail="Team not found.")
+    if not team.is_active:
+        raise HTTPException(status_code=409, detail="Team is already inactive.")
+    team.is_active = False
+    db.commit()
+    db.refresh(team)
+    return team

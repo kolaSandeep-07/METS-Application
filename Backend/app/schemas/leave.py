@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Optional, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class LeaveCreate(BaseModel):
@@ -10,6 +10,14 @@ class LeaveCreate(BaseModel):
     start_date: date
     end_date: date
     reason: str = Field(min_length=5)
+
+    @field_validator("leave_type", "reason")
+    @classmethod
+    def strip_text_fields(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This field cannot be blank.")
+        return value
 
     @model_validator(mode="after")
     def validate_dates(self):
@@ -44,3 +52,4 @@ class LeaveSummaryResponse(BaseModel):
     pending_requests: int
     approved_requests: int
     rejected_requests: int
+    cancelled_requests: int = 0
