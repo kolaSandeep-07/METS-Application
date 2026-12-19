@@ -12,6 +12,7 @@ All paths are mounted under `/api/v1`. Payroll policy is data-driven; no statuto
 7. `POST /payroll/records/{record_id}/hold` and `DELETE /payroll/records/{record_id}/hold` — place/release a payment hold with a reason.
 8. `POST /payroll/records/{record_id}/payment` — record the exact approved net amount and unique payment reference.
 9. `POST /payroll/records/{record_id}/reverse` — reverse an existing payment with a reason; original payment remains in the ledger.
+10. `GET /payroll/periods/{period_id}/report.csv` — download an Admin-only period export.
 
 ## Team Lead workflow
 - `POST /payroll/records/{record_id}/verify` — verify only records belonging to the Team Lead's assigned active team.
