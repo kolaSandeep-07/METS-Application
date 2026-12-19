@@ -139,7 +139,7 @@ class _TeamLeadShellState extends State<TeamLeadShell> {
           ),
           onLogout: () async {
             await TeamLeadApiService.instance.logout();
-            if (!mounted) return;
+            if (!context.mounted) return;
             Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute<void>(builder: (_) => widget.login()),
               (_) => false,
