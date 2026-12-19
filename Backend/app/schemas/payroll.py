@@ -200,6 +200,7 @@ class PayrollVerificationResponse(BaseModel):
     payroll_period_id: int
     employee_id: int
     attendance_snapshot: dict
+    leave_snapshot: dict
     performance_snapshot: dict
     verification_status: str
     verified_by: int | None
