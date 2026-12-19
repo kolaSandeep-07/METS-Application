@@ -40,8 +40,8 @@ All paths below are prefixed with `/api/v1`.
 | Performance | `GET /performance/me`, `GET /performance/team`, `GET /performance/admin-summary` | Approved-visit metric is calculated; other metric definitions/team target attribution are incomplete. |
 | Leave, customers, retailers | `/leave*`, `/customers*`, `/retailers*` | Use Swagger for exact verbs and schemas. |
 | Notifications | `GET /notifications`, `GET /notifications/me`, `GET /notifications/unread-count`, `PATCH /notifications/{id}`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | In-app inbox and read-state management are available. Push device registration/delivery still requires provider configuration. |
-| Payroll | `/payroll/salary-structures`, `/payroll/salary-assignments` | Configuration only, not payroll calculation/approval/payment. |
-| Reports | `GET /reports/dashboard-summary`, `GET /reports/employee-performance`, `GET /reports/team-performance`, CSV exports, `GET /reports/attendance`, `GET /reports/visits`, `GET /reports/targets` | Attendance, visit and target report endpoints now support bounded date ranges, pagination and role/record scoping. Payroll reporting remains blocked until payroll records and approved calculation rules exist. |
+| Payroll | `/payroll/salary-structures`, `/payroll/salary-assignments`, `/payroll/periods`, `/payroll/periods/{id}/calculate`, `/payroll/periods/{id}/records`, `/payroll/team/pending`, `/payroll/records/{id}/verify`, `/payroll/periods/{id}/approve`, `/payroll/records/{id}/hold`, `/payroll/records/{id}/payment`, `/payroll/records/{id}/reverse`, `/payroll/me/statements` | Full SRS lifecycle is implemented; use `PAYROLL_API_GUIDE.md`. Verify against isolated PostgreSQL. |
+| Reports | `GET /reports/dashboard-summary`, `GET /reports/employee-performance`, `GET /reports/team-performance`, CSV exports, `GET /reports/attendance`, `GET /reports/visits`, `GET /reports/targets` | Attendance, visit and target report endpoints now support bounded date ranges, pagination and role/record scoping. Payroll period and record data are available through payroll endpoints; a consolidated payroll export is not yet implemented. |
 | Audit | `/audit-logs*` | Write actions are logged without request bodies. |
 | Face demo | `/face*` | Demo capture is not face matching or liveness. |
 
@@ -49,7 +49,7 @@ All paths below are prefixed with `/api/v1`.
 
 1. No reviewed Alembic revision exists. A schema baseline must be generated/reviewed against the intended database; do not run an unreviewed migration on company data.
 2. Attendance check-in/check-out intentionally fail closed until an approved face/liveness provider is configured. No frontend bypass is allowed.
-3. Payroll calculation uses explicit effective-dated salary components and configured incentive eligibility. Attendance is captured for review; no attendance/leave proration or statutory deduction policy is assumed.
+3. Payroll calculation uses effective-dated salary components and explicitly configured incentive eligibility. Attendance/performance inputs are snapshotted; no attendance/leave proration or statutory deduction policy is assumed.
 4. S3 evidence adapter is implemented, but production bucket/IAM/retention are not configured. Push delivery and face/liveness providers still require provider selection/credentials. Deployment secrets are environment-specific.
 5. End-to-end PostgreSQL tests and integration tests for all three frontends remain required.
 
@@ -71,3 +71,8 @@ This provides container packaging, not a cloud deployment. Production hosting, H
 ## Evidence storage integration
 
 The evidence API supports `EVIDENCE_STORAGE_BACKEND=local|s3`. S3 mode uses the AWS SDK credential chain and a private bucket configured by `AWS_S3_BUCKET` and `AWS_REGION`. Uploads and downloads remain behind authenticated, visit-scoped API routes; no public bucket URL is returned. See `Backend/README.md` and `.env.example`.
+
+
+## Payroll lifecycle API details
+
+See `PAYROLL_API_GUIDE.md` for request sequence, roles, calculation semantics, exception handling, and policy boundaries. Team Lead verification is team-scoped. Admin approval is blocked until all generated records are verified and all skipped employee exceptions are resolved. Employee statement endpoints expose only the employee's own approved, paid records.
