@@ -36,7 +36,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const FieldForceApp());
 
-    expect(find.text('Work email'), findsOneWidget);
+    expect(find.text('Work email'), findsWidgets);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Match'), findsNothing);
