@@ -26,7 +26,7 @@ The Team Lead Flutter client is being connected to the existing METS API. All en
 - Team Lead personal check-in/check-out: no Team Lead personal attendance endpoint is currently exposed by the backend. Local-only attendance controls have been removed from the integrated dashboard.
 - Live GPS map: the current Team Lead API does not expose a live location feed. The map screen now explains that instead of showing fabricated pins.
 - Evidence image viewing: visit history returns evidence counts, not downloadable image URLs. The app displays evidence metadata only.
-- Employee full attendance history: the backend route exists; the current screen shows the attendance records returned by the team attendance endpoint. A dedicated date-filtered history view remains to be wired.
+- Team attendance approvals: pending attendance records are shown on My Team; Team Leads can approve or reject with a required reason. The backend scopes actions to the assigned active team. A dedicated date-filtered history view remains to be wired.
 - Attendance approvals: the backend review endpoint exists, but a dedicated approval workflow UI remains to be wired.
 - Payroll performance verification: the Home and Profile payroll shortcuts open a live verification queue backed by `GET /api/v1/payroll/team/pending`; verification uses `POST /api/v1/payroll/records/{record_id}/verify`. The backend restricts records to the Team Lead's assigned active team. Admin approval and payment remain Admin-only.
 - Team name/territory profile fields: `/auth/me` returns identity and role only; the Team Lead API does not currently provide a combined Team Lead profile response.
