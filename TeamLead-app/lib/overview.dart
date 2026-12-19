@@ -359,7 +359,7 @@ class _TeamPageState extends State<TeamPage> {
         SnackBar(content: Text('Attendance $decision successfully.')),
       );
     } catch (error) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Attendance review failed: $error')),
       );
