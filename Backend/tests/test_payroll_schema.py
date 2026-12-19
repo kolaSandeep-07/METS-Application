@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from app.schemas.payroll import (
     PayrollHoldRequest, PayrollPaymentCreate, PayrollPeriodCreate,
-    PayrollReversalRequest, SalaryAssignmentCreate, SalaryStructureCreate,
+    PayrollReversalRequest, PayrollVerificationResponse, SalaryAssignmentCreate, SalaryStructureCreate,
 )
 
 
@@ -96,3 +96,12 @@ def test_payroll_hold_and_reversal_require_reasons():
         PayrollHoldRequest(reason=" ")
     with pytest.raises(ValidationError):
         PayrollReversalRequest(reason="ok")
+
+
+def test_team_lead_verification_response_does_not_expose_pay_information():
+    fields = set(PayrollVerificationResponse.model_fields)
+    assert "performance_snapshot" in fields
+    assert "attendance_snapshot" in fields
+    assert "net_pay" not in fields
+    assert "earnings" not in fields
+    assert "deductions" not in fields
