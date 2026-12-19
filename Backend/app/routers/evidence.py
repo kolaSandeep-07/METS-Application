@@ -111,10 +111,15 @@ def get_evidence_file(
     # S3 objects are streamed through this authenticated route; no public
     # bucket or permanent object URL is exposed.
     expected_prefix = f"visits/{visit_id}/"
-    if not evidence.file_name.startswith(expected_prefix) or ".." in evidence.file_name:
+    # Existing development rows stored only the generated basename. Preserve
+    # access to those files in local mode while all new rows use scoped keys.
+    object_key = evidence.file_name
+    if "/" not in object_key and object_key not in {"", ".", ".."}:
+        object_key = f"{expected_prefix}{object_key}"
+    if not object_key.startswith(expected_prefix) or ".." in object_key:
         raise HTTPException(status_code=404, detail="File is missing")
     try:
-        content = get_evidence_storage().read(evidence.file_name)
+        content = get_evidence_storage().read(object_key)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="File is missing") from exc
     except StorageConfigurationError as exc:
