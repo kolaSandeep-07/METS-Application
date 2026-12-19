@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fieldforce/main.dart';
 import 'package:fieldforce/models/geo_tag.dart';
 import 'package:fieldforce/screens/main_shell.dart';
+import 'package:fieldforce/screens/new_visit_screen.dart';
 import 'package:fieldforce/services/device_service.dart';
 
 /// Fake camera/GPS for widget tests; no physical device is required.
@@ -85,24 +86,19 @@ void main() {
     expect(find.textContaining('No attendance record was created'), findsOneWidget);
   });
 
-  testWidgets('New visit form validates required fields before submission',
+  testWidgets('New visit form requires a linked customer or retailer',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const FieldForceApp(home: MainShell()));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Visits'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpWidget(const FieldForceApp(home: NewVisitScreen()));
+    await tester.pump(const Duration(milliseconds: 800));
 
     expect(find.text('New field visit'), findsOneWidget);
     await tester.tap(find.text('Submit for approval'));
     await tester.pump();
 
-    expect(find.text('Enter the outlet name'), findsOneWidget);
-    expect(find.text('Required for orders'), findsOneWidget);
+    expect(find.text('Select a party'), findsOneWidget);
   });
 }
