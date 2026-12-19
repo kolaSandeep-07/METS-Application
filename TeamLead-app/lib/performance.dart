@@ -161,11 +161,15 @@ class _PayrollVerificationPageState extends State<PayrollVerificationPage> {
               final id = record['id'] as int;
               final performanceRaw = record['performance_snapshot'];
               final attendanceRaw = record['attendance_snapshot'];
+              final leaveRaw = record['leave_snapshot'];
               final performance = performanceRaw is Map
                   ? Map<String, dynamic>.from(performanceRaw)
                   : <String, dynamic>{};
               final attendance = attendanceRaw is Map
                   ? Map<String, dynamic>.from(attendanceRaw)
+                  : <String, dynamic>{};
+              final leave = leaveRaw is Map
+                  ? Map<String, dynamic>.from(leaveRaw)
                   : <String, dynamic>{};
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -182,6 +186,8 @@ class _PayrollVerificationPageState extends State<PayrollVerificationPage> {
                       Text('Team target context: ${performance['team_visits_target_context'] ?? '—'}'),
                       Text('Achievement: ${performance['visits_achievement_percentage'] ?? 'Not available'}%'),
                       Text('Approved attendance days: ${attendance['approved_days'] ?? 0}'),
+                      Text('Approved leave days: ${leave['approved_days'] ?? 0}'),
+                      Text('Pending leave days: ${leave['pending_days'] ?? 0}'),
                       const Divider(),
                       const Text('Verify the performance and attendance inputs for this payroll period.'),
                       const SizedBox(height: 10),
