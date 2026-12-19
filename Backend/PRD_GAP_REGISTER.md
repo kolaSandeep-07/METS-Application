@@ -161,3 +161,13 @@ This update supersedes older route-coverage statements above where the branch ha
 
 ### Implementation boundary
 No database migration, destructive schema operation, payroll policy assumption, biometric bypass, or test execution was performed as part of this update.
+
+
+## Implementation update — target achievement summary
+
+- Added `GET /api/v1/targets/achievement` to expose target assignments and progress for Admin, Team Lead and Employee roles.
+- Supports optional month filtering and role-scoped team/employee filters. Employee and Team Lead callers cannot request another employee or team outside their assigned scope.
+- Includes team targets alongside employee targets for the selected team/employee.
+- Uses the existing approved-visit calculation. Metrics without an implemented source remain explicitly unavailable; this endpoint does not infer sales, leads, meetings, conversions or collections.
+- No schema or migration changes were required.
+- QA and automated test execution have not been performed as part of this change; the project owner retains the agreed audit/testing handoff.
