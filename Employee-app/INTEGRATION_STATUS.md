@@ -20,7 +20,7 @@ Branch: `feature/attendance-verification`
 ## Deliberately unavailable / backend work still required
 
 - **Check-in and check-out:** the backend face verification provider is not configured. The app must continue to block attendance writes; a camera capture is not biometric verification.
-- **Salary statements:** the current payroll router exposes administrator salary structures and assignments only. There is no employee payslip/history endpoint or payslip-generation model, so the app displays an unavailable state instead of fabricated sample salary data.
+- **Salary statements:** connected to `GET /api/v1/payroll/me/statements`; the screen displays only the authenticated employee's approved and paid records, with earnings, deductions and net pay. No sample salary values are generated.
 - **Visit order value:** the current `VisitCreate` / `VisitUpdate` schemas do not accept order value. The employee form does not submit or pretend to save it.
 - **Visit approval timeline and photo display:** the history API returns evidence counts, but a complete approval timeline and image viewer still need dedicated client-side retrieval/rendering.
 - **GPS background collection:** server endpoints exist, but automatic background scheduling, consent UX, platform permissions, and device lifecycle handling require local device testing and platform configuration.
@@ -37,3 +37,8 @@ flutter run -d chrome
 ```
 
 Test login, profile loading, customer/retailer loading, saving a draft, submitting a visit with a photo, visit refresh, attendance history, target progress, and logout. Also test camera and GPS on a supported physical device; browser testing does not validate Android/iOS permissions or background behavior.
+
+
+## Payroll update
+
+The salary screen now reads paid statements from the backend. It does not allow employees to edit payroll data or view another employee's statement. Verify empty state, populated statement, and cross-account privacy during QA.
