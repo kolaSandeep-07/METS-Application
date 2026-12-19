@@ -181,3 +181,31 @@ No database migration, destructive schema operation, payroll policy assumption, 
 - Every operation remains scoped to the authenticated user's own notification records.
 - Push token registration and FCM/APNs delivery remain unimplemented because deployment provider configuration and token lifecycle requirements are not available.
 - No schema or migration changes were required. QA/testing remains with the project owner.
+
+
+## Implementation update — deployment packaging — 19 December 2026
+
+### Completed in repository
+- Added a non-root Python 3.12 backend Docker image with a readiness health check.
+- Added Docker Compose services for the FastAPI backend and PostgreSQL 16, including persistent database and visit-upload volumes and a PostgreSQL health dependency.
+- Added `.dockerignore` to exclude local environments, secrets, caches and uploads from the image build context.
+- Added `.env.example` with the required database, JWT, CORS and token-lifetime settings.
+- Made CORS origins configurable per environment and restricted the allowed HTTP methods/headers to the API's required set.
+- Made JWT access-token lifetime configurable and reject missing, placeholder or too-short signing secrets.
+- Documented Docker startup, health checks, database initialization boundaries and production release controls.
+
+### Still requires deployment-owner configuration
+- A real production `.env` / secret-manager configuration, domain and HTTPS termination.
+- Approved hosting target, network/firewall policy, managed PostgreSQL or reviewed database migration baseline, backups and restore validation.
+- Production object storage and retention/backup policy for visit evidence.
+- Real face/liveness provider credentials and approved provider selection.
+- Firebase/FCM credentials and device-token registration lifecycle for push notifications.
+- Monitoring, alerting, log retention and operational ownership.
+
+The Docker Compose stack is for local integration and controlled single-host evaluation. It does not deploy the service to a cloud account or make provider integrations live.
+
+### Payroll remains policy-gated
+The supplied SRS requires configurable salary components, incentive rules, effective dates, monthly payroll periods, draft calculation, Team Lead verification, Admin approval, payment recording, hold/reversal, employee salary statements and payroll reports. It also explicitly says incentive thresholds, caps, proration, attendance/leave treatment, rounding and statutory deductions require organizational approval. The current backend only supports salary structures and effective-dated employee salary assignments. A payroll engine must not invent those rules or mark payroll paid without an authorized payment record.
+
+### QA boundary
+No database migration was applied, no live cloud/provider credentials were configured, and the user's separately assigned audit/end-to-end testing has not been performed.
