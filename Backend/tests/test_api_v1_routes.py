@@ -16,7 +16,7 @@ def test_prd_api_groups_are_available_under_v1_only():
         "/api/v1/targets/achievement",
         "/api/v1/notifications",
         "/api/v1/notifications/{notification_id}",
-        "/api/v1/payroll/salary-structures",
+        "/api/v1/payroll/salary-structures",\n        "/api/v1/payroll/periods",\n        "/api/v1/payroll/team/pending",\n        "/api/v1/payroll/me/statements",
         "/api/v1/auth/me",
     )
     legacy_paths = (
