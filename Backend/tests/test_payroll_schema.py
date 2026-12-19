@@ -102,6 +102,7 @@ def test_team_lead_verification_response_does_not_expose_pay_information():
     fields = set(PayrollVerificationResponse.model_fields)
     assert "performance_snapshot" in fields
     assert "attendance_snapshot" in fields
+    assert "leave_snapshot" in fields
     assert "net_pay" not in fields
     assert "earnings" not in fields
     assert "deductions" not in fields
