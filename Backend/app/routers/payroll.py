@@ -363,7 +363,8 @@ def hold_payroll_record(record_id: int, data: PayrollHoldRequest,
     record.held_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(record)
-    return record
+    return {**{column.name: getattr(record, column.name) for column in record.__table__.columns},
+            "period_start": period.period_start, "period_end": period.period_end}
 
 
 @router.delete("/records/{record_id}/hold", response_model=PayrollRecordResponse)
