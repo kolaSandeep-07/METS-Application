@@ -28,7 +28,7 @@ The Team Lead Flutter client is being connected to the existing METS API. All en
 - Evidence image viewing: visit history returns evidence counts, not downloadable image URLs. The app displays evidence metadata only.
 - Employee full attendance history: the backend route exists; the current screen shows the attendance records returned by the team attendance endpoint. A dedicated date-filtered history view remains to be wired.
 - Attendance approvals: the backend review endpoint exists, but a dedicated approval workflow UI remains to be wired.
-- Payroll recommendations and payslips: no Team Lead payroll recommendation submission API is available. The sample payroll workflow is not offered from the integrated navigation.
+- Payroll performance verification: the Home and Profile payroll shortcuts open a live verification queue backed by `GET /api/v1/payroll/team/pending`; verification uses `POST /api/v1/payroll/records/{record_id}/verify`. The backend restricts records to the Team Lead's assigned active team. Admin approval and payment remain Admin-only.
 - Team name/territory profile fields: `/auth/me` returns identity and role only; the Team Lead API does not currently provide a combined Team Lead profile response.
 
 ## Local verification
@@ -51,3 +51,8 @@ flutter run --dart-define=API_BASE_URL=http://YOUR-LAN-IP:8000/api/v1
 ```
 
 Test with a real active Team Lead account and a team assigned to that Team Lead. Do not use the old demo ID or simulated face-match buttons.
+
+
+## Payroll update
+
+Team Lead verification confirms the attendance/performance snapshot for their own team. It does not approve payroll or record payment. Verify team isolation and that a second verification is rejected during QA.
