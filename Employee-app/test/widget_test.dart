@@ -82,7 +82,7 @@ void main() {
 
     expect(find.text('Attendance verification unavailable'), findsOneWidget);
     expect(find.textContaining('live face-matching and liveness'), findsOneWidget);
-    expect(find.text('No attendance record was created.'), findsNothing);
+    expect(find.textContaining('No attendance record was created'), findsOneWidget);
   });
 
   testWidgets('New visit form validates required fields before submission',
