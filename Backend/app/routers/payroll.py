@@ -262,6 +262,10 @@ def calculate_payroll(period_id: int, db: Session = Depends(get_db),
             if kind == "incentive":
                 eligibility = component.get("eligibility") or {}
                 metric = eligibility.get("metric")
+                if metric != "visits":
+                    skipped.append({"employee_id": employee.id, "reason": f"Incentive metric {metric} is not yet supported by approved performance data"})
+                    earnings = None
+                    break
                 achieved = performance_snapshot.get(f"{metric}_achievement_percentage")
                 threshold = Decimal(str(eligibility.get("minimum_achievement_percentage", "0")))
                 if achieved is None or Decimal(str(achieved)) < threshold:
