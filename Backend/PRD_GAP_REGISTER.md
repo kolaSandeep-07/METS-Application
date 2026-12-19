@@ -209,3 +209,17 @@ The supplied SRS requires configurable salary components, incentive rules, effec
 
 ### QA boundary
 No database migration was applied, no live cloud/provider credentials were configured, and the user's separately assigned audit/end-to-end testing has not been performed.
+
+
+## Correction / implementation update — 19 December 2026
+
+The production evidence-storage item above has been partially completed in code since the earlier review:
+- Added a private S3 adapter alongside the local development adapter.
+- Evidence uploads and downloads now use the storage abstraction; S3 objects are read through authenticated, visit-scoped API routes rather than public URLs.
+- Added AWS SDK dependency and environment settings for bucket, region, endpoint and server-side encryption.
+- Preserved compatibility with existing local evidence rows that store only a generated filename.
+- The S3 backend is not live until the deployment owner supplies a private bucket, least-privilege IAM role/policy, region, and retention/backup configuration.
+
+The repository now also includes Docker/Compose packaging, environment templates, configurable CORS/JWT settings and container health checks. These changes prepare the backend for deployment but do not create a cloud deployment or replace the database-owner migration review.
+
+The payroll lifecycle remains unimplemented beyond salary structure and employee assignment configuration. The SRS specifies a draft → Team Lead verification → Admin approval → payment recording → employee statement workflow. HR/company must still approve incentive thresholds, caps, proration, attendance and leave treatment, rounding and statutory deductions before a calculation engine can be completed accurately.
