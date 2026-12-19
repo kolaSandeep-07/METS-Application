@@ -84,6 +84,6 @@ Expected until a real face/liveness provider is configured:
 ## Current limitations / handover
 
 - This change adds the Team Lead-specific table and API contract; it does not configure a biometric provider.
-- The current Team Lead UI still needs the personal attendance controls wired to these APIs.
+- The unified Employee-app now includes a Team Lead personal attendance screen, camera selfie capture, GPS capture and API calls. Check-in/check-out remain blocked by the backend until the real provider is integrated.
 - GPS coordinates are captured by the API contract, but device-side location acquisition and provider-backed biometric verification must be validated on Android.
 - Admin approval/reporting for Team Lead attendance is a separate follow-up if company policy requires it.
