@@ -44,24 +44,6 @@ app = FastAPI(
 )
 
 # --------------------------------------------------
-# CORS CONFIGURATION
-# --------------------------------------------------
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:57447",
-        "http://127.0.0.1:57447",
-    ],
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# --------------------------------------------------
 # AUDIT WRITE REQUESTS
 # --------------------------------------------------
 
@@ -156,6 +138,26 @@ async def audit_write_requests(request, call_next):
 
     return response
 
+
+# --------------------------------------------------
+# CORS CONFIGURATION
+# Keep CORS outermost so browser clients also receive
+# CORS headers on handled and unhandled API errors.
+# --------------------------------------------------
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:57447",
+        "http://127.0.0.1:57447",
+    ],
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # --------------------------------------------------
 # HEALTH ENDPOINTS
