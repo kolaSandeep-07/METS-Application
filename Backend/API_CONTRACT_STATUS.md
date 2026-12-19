@@ -49,7 +49,7 @@ All paths below are prefixed with `/api/v1`.
 
 1. No reviewed Alembic revision exists. A schema baseline must be generated/reviewed against the intended database; do not run an unreviewed migration on company data.
 2. Attendance check-in/check-out intentionally fail closed until an approved face/liveness provider is configured. No frontend bypass is allowed.
-3. Payroll rules and lifecycle require HR-approved salary, incentive, leave, attendance and statutory deduction policies.
+3. Payroll calculation uses explicit effective-dated salary components and configured incentive eligibility. Attendance is captured for review; no attendance/leave proration or statutory deduction policy is assumed.
 4. S3 evidence adapter is implemented, but production bucket/IAM/retention are not configured. Push delivery and face/liveness providers still require provider selection/credentials. Deployment secrets are environment-specific.
 5. End-to-end PostgreSQL tests and integration tests for all three frontends remain required.
 
