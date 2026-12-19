@@ -165,6 +165,8 @@ class PayrollRecordResponse(BaseModel):
     held_at: datetime | None
     payment_status: str
     created_at: datetime
+    period_start: date | None = None
+    period_end: date | None = None
 
 
 class PayrollPaymentResponse(BaseModel):
