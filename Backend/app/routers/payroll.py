@@ -1,7 +1,7 @@
 import csv
 import json
 from io import StringIO
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -40,7 +40,7 @@ def money(value):
 
 def safe_csv_text(value):
     text_value = "" if value is None else str(value)
-    if text_value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+    if text_value.startswith(("=", "+", "-", "@", "\t", "\r")):
         return "'" + text_value
     return text_value
 
