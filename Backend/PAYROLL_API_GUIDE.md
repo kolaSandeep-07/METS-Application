@@ -24,7 +24,7 @@ All paths are mounted under `/api/v1`. Payroll policy is data-driven; no statuto
 ## Calculation semantics and policy boundaries
 - Base salary is the assignment's monthly base amount for the period; no attendance or leave proration is inferred.
 - Fixed and percentage components are calculated from the configured component references. Overrides replace configured component values.
-- Incentives are applied only when the configured metric's achievement reaches the configured threshold. Current supported incentive metric snapshot is approved visits against assigned employee/team visit targets during the payroll period. An unsupported or missing achievement does not qualify.
+- Incentives are applied only when the configured metric's achievement reaches the configured threshold. Current supported incentive metric snapshot is approved visits against employee-assigned visit targets; team targets are captured separately for review and are not divided or double-counted during the payroll period. An unsupported or missing achievement does not qualify.
 - Attendance and performance inputs are stored in the snapshot for review. They do not change pay unless an approved salary component rule explicitly uses them.
 - All money is stored to two decimal places using half-up currency rounding. Statutory deductions must be configured only after finance/legal approval.
 - Calculation is one-time per period; a second calculation is rejected to protect the original snapshot. Create a new draft period if recalculation is required before approval.
