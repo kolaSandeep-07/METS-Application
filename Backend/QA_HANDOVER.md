@@ -115,3 +115,25 @@ These results verify the automated backend checks only. They do not verify Postg
 
 - Visit schema tests now cover exactly-one-party validation, purpose length, update payload restrictions, meaningful rejection reasons, and positive customer/retailer identifiers.
 - Latest verified Backend CI: commit `ba36844dc964a56ae07d7da264c4c630b2bee4a7`, compilation passed, 48 tests passed, 2 non-failing deprecation warnings. [CI run 113](https://github.com/kolaSandeep-07/METS-Application/actions/runs/50336762874).
+
+
+## 10. QA handover update — 19 December 2026
+
+The SRS-defined payroll lifecycle has now been added:
+- Salary structures support fixed/percentage earnings and deductions plus incentive components with explicit achievement eligibility and optional caps.
+- Admin creates payroll periods and one-time calculation snapshots.
+- Snapshots preserve salary configuration, attendance counts, approved visits, visit target values, earnings, deductions, gross and net pay.
+- Team Lead verifies only assigned-team records.
+- Admin approval is blocked until all generated records are verified and skipped employee exceptions are resolved.
+- Admin can hold/release unpaid records, record the exact approved net amount, and reverse a payment with a reason.
+- Employees can view only their own approved, paid salary statements.
+- Admin can export a payroll period CSV.
+
+New lifecycle models: `payroll_periods`, `payroll_records`, `payroll_payments`. They are registered in SQLAlchemy metadata. For a fresh isolated QA database, `python create_tables.py` creates these tables. For an existing/shared database, database owner review and an approved migration are still required; do not assume create_all upgrades a schema.
+
+Frontend connections added:
+- Admin Dashboard payroll period creation/calculation, record listing, approval, hold/release, payment and reversal actions.
+- Team Lead app payroll verification queue from Home/Profile.
+- Employee app salary statements from the employee-scoped API.
+
+**Deployment remains on hold.** Testing team owns audit testing and end-to-end application testing. Follow `TESTING_HANDOVER.md` for exact setup and step-by-step test cases. No local PostgreSQL integration run or Flutter/browser test is claimed by this handover note.
