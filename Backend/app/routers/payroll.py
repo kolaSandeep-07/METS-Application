@@ -548,7 +548,7 @@ def my_salary_statements(skip: int = Query(0, ge=0), limit: int = Query(20, ge=1
     ).filter(
         PayrollRecord.employee_id == employee.id,
         PayrollPeriod.status == "approved",
-        PayrollRecord.payment_status == "paid",
+        PayrollRecord.payment_status.in_(("paid", "reversed")),
     ).order_by(PayrollPeriod.period_start.desc()).offset(skip).limit(limit).all()
     return [{**{column.name: getattr(record, column.name) for column in record.__table__.columns},
              "period_start": period.period_start, "period_end": period.period_end}
@@ -563,7 +563,7 @@ def my_salary_statement(record_id: int, db: Session = Depends(get_db),
     ).first()
     record = _record_or_404(db, record_id)
     period = _period_or_404(db, record.payroll_period_id)
-    if not employee or record.employee_id != employee.id or period.status != "approved" or record.payment_status != "paid":
+    if not employee or record.employee_id != employee.id or period.status != "approved" or record.payment_status not in ("paid", "reversed"):
         raise HTTPException(status_code=404, detail="Salary statement not found")
     return {**{column.name: getattr(record, column.name) for column in record.__table__.columns},
             "period_start": period.period_start, "period_end": period.period_end}
