@@ -388,6 +388,117 @@ def team_targets(
     return query.order_by(Target.start_date.desc()).offset(skip).limit(limit).all()
 
 
+# Target achievement summary for the Team Lead and employee reporting flows.
+# Only metrics with an implemented, approved data source are calculated.
+@router.get("/achievement")
+def get_target_achievement(
+    team_id: int | None = Query(default=None, gt=0),
+    employee_id: int | None = Query(default=None, gt=0),
+    period: str | None = Query(default=None, pattern=r"^\\d{4}-(0[1-9]|1[0-2])$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(all_roles),
+):
+    """Return visible target assignments and their currently supported progress.
+
+    employee_id is an EmployeeProfile.id. Team targets are included alongside
+    employee targets for the selected employee/team. Unsupported metrics are
+    returned with calculation_available=false by calculate_progress().
+    """
+    selected_team_id = team_id
+    selected_employee_id = employee_id
+
+    if current_user.role == "employee":
+        employee = get_employee(db, current_user.id)
+        if not employee:
+            raise HTTPException(status_code=404, detail="Employee profile not found")
+        if employee_id is not None and employee_id != employee.id:
+            raise HTTPException(status_code=403, detail="You can only view your own target achievement")
+        if team_id is not None and team_id != employee.team_id:
+            raise HTTPException(status_code=403, detail="You can only view your assigned team's targets")
+        selected_employee_id = employee.id
+        selected_team_id = employee.team_id
+
+    elif current_user.role == "team_lead":
+        team = get_team_for_lead(db, current_user.id)
+        if not team:
+            raise HTTPException(status_code=404, detail="Team not found for this Team Lead")
+        if team_id is not None and team_id != team.id:
+            raise HTTPException(status_code=403, detail="You can only view your assigned team's targets")
+        selected_team_id = team.id
+        if employee_id is not None:
+            employee = db.query(EmployeeProfile).filter(
+                EmployeeProfile.id == employee_id,
+                EmployeeProfile.team_id == team.id,
+                EmployeeProfile.is_active.is_(True),
+            ).first()
+            if not employee:
+                raise HTTPException(status_code=404, detail="Employee not found in your team")
+
+    elif employee_id is not None:
+        employee = db.query(EmployeeProfile).filter(
+            EmployeeProfile.id == employee_id,
+            EmployeeProfile.is_active.is_(True),
+        ).first()
+        if not employee:
+            raise HTTPException(status_code=404, detail="Active employee not found")
+        if team_id is not None and employee.team_id != team_id:
+            raise HTTPException(status_code=422, detail="Employee does not belong to the selected team")
+        selected_team_id = employee.team_id
+
+    query = db.query(Target).filter(Target.is_active.is_(True))
+
+    if selected_employee_id is not None:
+        query = query.filter(
+            ((Target.assignment_type == "employee") & (Target.employee_id == selected_employee_id))
+            | ((Target.assignment_type == "team") & (Target.team_id == selected_team_id))
+        )
+    elif selected_team_id is not None:
+        employee_ids = db.query(EmployeeProfile.id).filter(
+            EmployeeProfile.team_id == selected_team_id,
+            EmployeeProfile.is_active.is_(True),
+        )
+        query = query.filter(
+            ((Target.assignment_type == "team") & (Target.team_id == selected_team_id))
+            | ((Target.assignment_type == "employee") & (Target.employee_id.in_(employee_ids)))
+        )
+
+    if period:
+        period_start, period_end = month_bounds(period)
+        query = query.filter(
+            Target.start_date < period_end,
+            Target.end_date >= period_start,
+        )
+
+    targets = query.order_by(Target.start_date.desc(), Target.id.desc()).all()
+    items = []
+    for target in targets:
+        progress = calculate_progress(db, target)
+        items.append({
+            "target_id": target.id,
+            "target_name": target.name,
+            "assignment_type": target.assignment_type,
+            "employee_id": target.employee_id,
+            "team_id": target.team_id,
+            "metric": target.metric,
+            "target_value": progress.target_value,
+            "achieved_value": progress.achieved_value,
+            "remaining_value": progress.remaining_value,
+            "achievement_percentage": progress.achievement_percentage,
+            "calculation_available": progress.calculation_available,
+            "message": progress.message,
+            "start_date": target.start_date,
+            "end_date": target.end_date,
+        })
+
+    return {
+        "period": period,
+        "team_id": selected_team_id,
+        "employee_id": selected_employee_id,
+        "total": len(items),
+        "items": items,
+    }
+
+
 # Get one target with access control
 @router.get("/{target_id}", response_model=TargetResponse)
 def get_target(
